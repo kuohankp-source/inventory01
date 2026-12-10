@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>照片載入測試</title>
+<style>
+body{margin:0;background:#F3F5F4;color:#1B2220;font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;font-size:16px;line-height:1.55}
+.wrap{max-width:720px;margin:0 auto;padding:16px 14px 60px}
+h1{font-size:22px;margin:4px 0 6px} h2{font-size:17px;margin:22px 0 8px}
+.card{background:#fff;border:1px solid #D6DCD9;border-radius:12px;padding:14px;margin-bottom:10px}
+.btn{border-radius:10px;border:1.5px solid #9AA5A0;background:#fff;padding:10px 16px;min-height:44px;font:inherit;font-weight:500;cursor:pointer}
+.btn.primary{background:#1B2220;color:#fff;border-color:#1B2220}
+.btn:disabled{opacity:.45}
+.muted{color:#5D6864;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid #D6DCD9;padding:6px 4px;text-align:left}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.ok{color:#2E7D32;font-weight:700}.bad{color:#B3261E;font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px}
+.grid button{position:relative;aspect-ratio:1;border:0;padding:0;border-radius:8px;overflow:hidden;background:#D6DCD9;cursor:pointer}
+.grid img{width:100%;height:100%;object-fit:cover;display:block}
+.grid span{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;border-radius:10px;padding:0 6px}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9;color:#fff}
+.lb img{max-width:96vw;max-height:80vh;border-radius:6px}
+textarea{width:100%;box-sizing:border-box;min-height:90px;font:13px monospace;border:1px solid #9AA5A0;border-radius:8px;padding:8px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>照片載入測試</h1>
+  <p class="muted">測試直接從 Google Drive 載入照片的速度（不經過後台）。請在店內手機上按「開始測試」，跑完後按「複製結果」，把結果貼回來。<br>注意：第一次測試的數字才準（之後手機會記住照片）。要重測請改用無痕／私密視窗開啟。</p>
+
+  <div class="card">
+    <button class="btn primary" id="run">開始測試</button>
+    <button class="btn" id="copy" disabled>複製結果</button>
+    <p class="muted" id="status">尚未開始</p>
+    <table id="tbl"><thead><tr><th>網址格式</th><th>成功</th><th class="n">全部載完</th><th class="n">最慢一張</th><th class="n">平均</th></tr></thead><tbody></tbody></table>
+  </div>
+
+  <h2>實際使用感受</h2>
+  <div class="card">
+    <p class="muted" style="margin-top:0">下面是小縮圖（w400）。點一張看大圖（w1600），畫面下方會顯示大圖花了幾秒。</p>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <details class="card">
+    <summary>進階：換成其他照片的檔案 ID</summary>
+    <p class="muted">一行一個檔案 ID。照片要先設成「知道連結的人可檢視」。</p>
+    <textarea id="ids"></textarea>
+    <button class="btn" id="apply" style="margin-top:8px">套用</button>
+  </details>
+</div>
+
+<script>
+// 測試用照片：案件 P-D-261124-02 的 10 張照片（這個案件資料夾要先設成「知道連結的人可檢視」）
+let IDS = [
+  '16QE2z01ZEIixjMAMCwA3J960HIaM4Ht4', '12Xq_HR1Oz0OIgAcdjP76Xl4TG0vhwYrH', '1ZGZCyqYEPdd0vL8wxU7xox4CX-uKz-Ec',
+  '1cNZOLdXes9KUJ5iiLdzccE7vE7A-eItz', '1mueuxMcxqK0GczhNeRFHFMqZ4kQtTQ9w', '1OU__t1sPDmY6K-7YqdKM4sWe6MyBriMH',
+  '11Sdks5KQb-xtXZflgDDwFxhEqyTZnXSr', '1-AXrhbgQ7gRyZUTu8uPTw13AOBuT6aa_', '1NaSYJsBXk9U-V0SL98BRckbE7nIQh3Sb',
+  '1OzXz5PYL6GntBT_lhFAfRNzBk7v4VlEo'
+];
+// 要比較的網址格式（都不是 Google 正式公開的 API，所以兩種都測，留一個當備用）
+const FORMATS = [
+  ['A 縮圖 thumbnail w400', id => `https://drive.google.com/thumbnail?id=${id}&sz=w400`],
+  ['B 縮圖 lh3 w400', id => `https://lh3.googleusercontent.com/d/${id}=w400`],
+  ['C 大圖 thumbnail w1600', id => `https://drive.google.com/thumbnail?id=${id}&sz=w1600`],
+  ['D 大圖 lh3 w1600', id => `https://lh3.googleusercontent.com/d/${id}=w1600`]
+];
+const $ = id => document.getElementById(id);
+const sec = ms => (ms / 1000).toFixed(2) + ' 秒';
+let results = [];
+
+function load(url){
+  return new Promise(resolve => {
+    const t0 = performance.now(), img = new Image();
+    img.onload = () => resolve({ ok: img.naturalWidth > 0, ms: performance.now() - t0, w: img.naturalWidth });
+    img.onerror = () => resolve({ ok: false, ms: performance.now() - t0 });
+    img.src = url;
+  });
+}
+async function run(){
+  $('run').disabled = true; $('copy').disabled = true; results = [];
+  const tb = document.querySelector('#tbl tbody'); tb.innerHTML = '';
+  for(const [name, fmt] of FORMATS){
+    $('status').textContent = '測試中：' + name + '（' + IDS.length + ' 張同時載入）…';
+    const t0 = performance.now();
+    const list = await Promise.all(IDS.map(id => load(fmt(id))));
+    const total = performance.now() - t0, good = list.filter(x => x.ok);
+    const r = { name, ok: good.length, n: list.length, total,
+      max: good.length ? Math.max(...good.map(x => x.ms)) : 0,
+      avg: good.length ? good.reduce((s, x) => s + x.ms, 0) / good.length : 0 };
+    results.push(r);
+    tb.insertAdjacentHTML('beforeend', `<tr><td>${name}</td><td class="${r.ok === r.n ? 'ok' : 'bad'}">${r.ok}／${r.n}</td><td class="n">${sec(r.total)}</td><td class="n">${good.length ? sec(r.max) : '—'}</td><td class="n">${good.length ? sec(r.avg) : '—'}</td></tr>`);
+  }
+  $('status').textContent = '測試完成。' + (results.some(r => r.ok < r.n) ? '有照片載入失敗：請確認照片資料夾已設成「知道連結的人可檢視」。' : '');
+  $('run').disabled = false; $('copy').disabled = false;
+  grid();
+}
+function report(){
+  return ['照片載入測試結果', new Date().toLocaleString('zh-TW'), navigator.userAgent,
+    (navigator.connection && navigator.connection.effectiveType ? '網路：' + navigator.connection.effectiveType : '')]
+    .concat(results.map(r => `${r.name}：成功 ${r.ok}/${r.n}，全部 ${sec(r.total)}，最慢 ${sec(r.max)}，平均 ${sec(r.avg)}`))
+    .filter(Boolean).join('\n');
+}
+function grid(){
+  $('grid').innerHTML = IDS.map((id, i) => `<button data-i="${i}"><img loading="lazy" src="${FORMATS[0][1](id)}" alt=""><span>#${i + 1}</span></button>`).join('');
+  $('grid').querySelectorAll('button').forEach(b => b.onclick = async () => {
+    const id = IDS[b.dataset.i];
+    const o = document.createElement('div'); o.className = 'lb';
+    o.innerHTML = `<img src="${b.querySelector('img').src}" alt=""><p id="lbt">載入大圖中…</p>`;
+    o.onclick = () => o.remove(); document.body.appendChild(o);
+    const url = FORMATS[2][1](id), r = await load(url);
+    if(!o.isConnected) return;
+    if(r.ok){ o.querySelector('img').src = url; o.querySelector('#lbt').textContent = '大圖載入 ' + sec(r.ms) + '（寬 ' + r.w + 'px）・點一下關閉'; }
+    else o.querySelector('#lbt').textContent = '大圖載入失敗';
+  });
+}
+$('run').onclick = run;
+$('copy').onclick = async () => {
+  const text = report();
+  try { await navigator.clipboard.writeText(text); $('status').textContent = '已複製，可以貼到對話裡。'; }
+  catch(e){ prompt('請長按複製以下內容：', text); }
+};
+$('ids').value = IDS.join('\n');
+$('apply').onclick = () => { const v = $('ids').value.split(/\s+/).map(s => s.trim()).filter(Boolean); if(v.length){ IDS = v; grid(); $('status').textContent = '已換成 ' + v.length + ' 張照片'; } };
+$('grid').innerHTML = '<p class="muted">測試完成後會顯示在這裡。</p>';
+</script>
+</body>
+</html>
