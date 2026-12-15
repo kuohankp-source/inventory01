@@ -915,22 +915,27 @@ async function submitNew(){
   }
   if(!S.draft.photos.some(p => p.type === '紙本頁面')){ err.textContent = '至少要拍一張紙本頁面'; return; }
   let id = null;
+  const t0 = performance.now(), sec = t => ((t - t0) / 1000).toFixed(1);
   try {
     busy('建立盤點單…'); id = await call('createCase', data);
+    const t1 = performance.now();
     saveLocal(DRAFT_NEW, null);   // 已經存成草稿，文字暫存可以清掉
     const ps = S.draft.photos;
     await uploadAll(id, data.code, ps, false);
+    const t2 = performance.now();
     busy('送出中…'); await call('finalizeCase', id, data.code);
-    busy(); renderSubmitted(id, data.code);
+    // 測試版才顯示：量測送出各階段花的時間
+    const timing = `這次送出共 ${sec(performance.now())} 秒（建立 ${sec(t1)}、照片 ${ps.length} 張 ${((t2 - t1) / 1000).toFixed(1)}、送出 ${((performance.now() - t2) / 1000).toFixed(1)}）`;
+    busy(); renderSubmitted(id, data.code, timing);
   } catch(e){
     busy();
     if(id){ toast('照片沒有全部上傳成功，盤點單已存成草稿，請在案件頁補上照片再送出。', true); openCase(id); }
     else err.textContent = e.message;
   }
 }
-function renderSubmitted(id, code){
+function renderSubmitted(id, code, timing){
   S.view = { type: 'submitted' };
-  $app.innerHTML = topBar(false) + `\x3Cdiv class="notice">\x3Ch2 style="margin-top:0">盤點單 ${esc(id)} 已送出\x3C/h2>
+  $app.innerHTML = topBar(false) + `\x3Cdiv class="notice">\x3Ch2 style="margin-top:0">盤點單 ${esc(id)} 已送出\x3C/h2>${timing ? `\x3Cp class="empty" style="margin-top:-6px">${esc(timing)}\x3C/p>` : ''}
     \x3Cp>照片已經保存，\x3Cb>現在可以修改紙本存貨本\x3C/b>，讓紙本與現貨一致。改完請按下方按鈕。\x3C/p>\x3C/div>
     \x3Cbutton class="btn primary block" id="paper">紙本已修改\x3C/button>
     \x3Cp>\x3Cbutton class="link" id="later">稍後再改，先看案件\x3C/button>\x3C/p>`;
