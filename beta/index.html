@@ -142,6 +142,26 @@ dl.info dt{color:var(--muted)} dl.info dd{margin:0}
 .case .skus{margin-top:4px;display:flex;flex-wrap:wrap;gap:4px}
 .case .skus .skutag{font-size:12.5px;padding:0 6px}
 .updated{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:15;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.editor{position:fixed;inset:0;background:#111;z-index:25;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.editor .etop{display:flex;align-items:center;gap:8px;padding:8px 10px;color:#fff}
+.editor .etop .btn:not(.primary){color:var(--ink)}
+.editor .etop .sp{flex:1;text-align:center;font-weight:500}
+.editor .estage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px}
+.editor canvas{max-width:100%;max-height:100%;touch-action:none;background:#333}
+.editor .etools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 8px calc(10px + env(safe-area-inset-bottom,0px))}
+.editor .tool{background:#2a2a2a;color:#fff;border:1.5px solid #555;border-radius:10px;min-height:44px;padding:6px 12px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.editor .tool[aria-pressed="true"]{border-color:#fff;background:#444}
+.editor .tool.sw i{display:inline-block;width:16px;height:16px;border-radius:50%}
+.dtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:8px}
+.dtile .dbtns{display:flex;gap:4px;margin-top:4px}
+.dtile .dbtns .btn{flex:1;padding:2px 4px;min-height:34px;font-size:13px}
+.ph .phase{position:absolute;right:4px;top:4px;background:#C2552F;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:1px 5px}
+.ph .phase.after{background:#1E8A5E}
+.ph .edited{position:absolute;left:4px;bottom:22px;background:rgba(0,0,0,.65);color:#fff;font-size:10.5px;border-radius:6px;padding:0 5px}
+.dtile .ph .rm{right:auto;left:4px}
+.lightbox .nav{position:fixed;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:50%;width:46px;height:46px;font-size:30px;line-height:1;cursor:pointer}
+.lightbox .nav.prev{left:8px}.lightbox .nav.next{right:8px}
+.lightbox .cap .btn{margin-left:8px;color:#fff;border-color:rgba(255,255,255,.6);background:transparent}
 .lightbox .cap{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;color:#fff;font-size:14px}
 </style>
 </head>
@@ -341,7 +361,7 @@ async function uploadAll(id, code, list, asLead){
   const worker = async () => {
     while(next < list.length){
       const p = list[next++];
-      try { await call('uploadPhoto', id, code, p.type, p.full, asLead); } catch(e){ errs.push(e.message); }
+      try { await call('uploadPhoto', id, code, p.type, p.full, asLead, p.original || '', p.phase || ''); } catch(e){ errs.push(e.message); }
       done++; busy(`上傳照片 ${done}／${list.length}…`);
     }
   };
@@ -373,17 +393,180 @@ function makeImages(file){
     img.src = url;
   });
 }
-// 大圖：先放已經載好的小圖，大圖下載完再換上（直接從 Drive 載入，不經過後台）
-function openPhoto(fileId, thumb, cap){
-  const o = document.createElement('div'); o.className = 'overlay lightbox';
-  o.innerHTML = `\x3Cimg src="${esc(thumb)}" alt="照片放大">\x3Cdiv class="cap">${esc(cap || '')}\x3C/div>`;
-  o.onclick = () => o.remove(); document.body.appendChild(o);
-  const img = o.querySelector('img');
-  const big = new Image();
-  big.onload = () => { img.src = big.src; };
-  big.onerror = () => { if(!big.dataset.fb){ big.dataset.fb = '1'; big.src = photoUrl2(fileId, 1600); } else toast('大圖載入失敗，請確認網路', true); };
-  big.src = photoUrl(fileId, 1600);
+/* ---------- 照片編輯：畫筆、框選（畫方框標示）、轉向；畫過的會另外保留原圖 ---------- */
+// 照片草稿：{ type, src（剛選的照片）, full, thumb, original（畫過才有）, phase（BEFORE／AFTER）, edit（{rot, shapes}，可以再回來改） }
+function newDraftPhoto(type, im){ return { type, src: im.full, full: im.full, thumb: im.thumb, original: '', phase: '', edit: null }; }
+const PEN_COLORS = [['#E53935', '紅'], ['#FFD400', '黃']];
+function loadImg(src){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('無法讀取這張照片')); i.src = src; }); }
+// 依轉向次數（每次順時針 90 度）設定畫布方向；圖形都記在「原始照片」的座標上
+function applyRot(ctx, r, W, H){
+  if(r === 1){ ctx.translate(H, 0); ctx.rotate(Math.PI / 2); }
+  else if(r === 2){ ctx.translate(W, H); ctx.rotate(Math.PI); }
+  else if(r === 3){ ctx.translate(0, W); ctx.rotate(-Math.PI / 2); }
 }
+function toOrig(cx, cy, r, W, H){
+  if(r === 1) return [cy, H - cx];
+  if(r === 2) return [W - cx, H - cy];
+  if(r === 3) return [W - cy, cx];
+  return [cx, cy];
+}
+function drawShapes(ctx, shapes){
+  shapes.forEach(s => {
+    ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if(s.t === 'box'){ ctx.rect(Math.min(s.x0, s.x1), Math.min(s.y0, s.y1), Math.abs(s.x1 - s.x0), Math.abs(s.y1 - s.y0)); }
+    else { ctx.moveTo(s.pts[0], s.pts[1]); for(let i = 2; i < s.pts.length; i += 2) ctx.lineTo(s.pts[i], s.pts[i + 1]); if(s.pts.length === 2) ctx.lineTo(s.pts[0] + 0.1, s.pts[1]); }
+    ctx.stroke();
+  });
+}
+function renderEdit(cv, img, rot, shapes){
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const w = rot % 2 ? H : W, h = rot % 2 ? W : H;
+  if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
+  ctx.save(); applyRot(ctx, rot, W, H); ctx.drawImage(img, 0, 0); if(shapes) drawShapes(ctx, shapes); ctx.restore();
+}
+async function editPhoto(p){
+  const img = await loadImg(p.src);
+  const W = img.naturalWidth, H = img.naturalHeight, lw = Math.max(4, Math.round(Math.max(W, H) * 0.008));
+  const st = { rot: p.edit ? p.edit.rot : 0, shapes: p.edit ? p.edit.shapes.map(s => Object.assign({}, s, s.pts ? { pts: s.pts.slice() } : {})) : [], tool: 'pen', color: PEN_COLORS[0][0] };
+  return new Promise(resolve => {
+    const o = document.createElement('div'); o.className = 'editor';
+    o.innerHTML = `\x3Cdiv class="etop">\x3Cbutton class="btn small" id="ecancel">取消\x3C/button>\x3Cspan class="sp">編輯照片\x3C/span>\x3Cbutton class="btn small primary" id="edone">完成\x3C/button>\x3C/div>
+      \x3Cdiv class="estage">\x3Ccanvas id="ecv">\x3C/canvas>\x3C/div>
+      \x3Cdiv class="etools">
+        \x3Cbutton class="tool" data-tool="pen" aria-pressed="true">✎ 畫筆\x3C/button>\x3Cbutton class="tool" data-tool="box" aria-pressed="false">▭ 框選\x3C/button>
+        ${PEN_COLORS.map(([c, n], i) => `\x3Cbutton class="tool sw" data-color="${c}" aria-pressed="${i ? 'false' : 'true'}" aria-label="${n}色">\x3Ci style="background:${c}">\x3C/i>${n}\x3C/button>`).join('')}
+        \x3Cbutton class="tool" id="erot">⟳ 轉向\x3C/button>\x3Cbutton class="tool" id="eundo">↶ 復原\x3C/button>\x3Cbutton class="tool" id="eclear">清除\x3C/button>
+      \x3C/div>`;
+    document.body.appendChild(o);
+    const cv = o.querySelector('#ecv');
+    let raf = 0;
+    const draw = () => { raf = 0; renderEdit(cv, img, st.rot, st.shapes); };
+    const redraw = () => { if(!raf) raf = requestAnimationFrame(draw); };
+    draw();
+    const pick = (sel, attr, set) => o.querySelectorAll(sel).forEach(b => b.onclick = () => { o.querySelectorAll(sel).forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); set(b.dataset[attr]); });
+    pick('[data-tool]', 'tool', v => st.tool = v);
+    pick('[data-color]', 'color', v => st.color = v);
+    o.querySelector('#erot').onclick = () => { st.rot = (st.rot + 1) % 4; draw(); };
+    o.querySelector('#eundo').onclick = () => { st.shapes.pop(); draw(); };
+    o.querySelector('#eclear').onclick = () => { if(st.shapes.length && confirm('要清除這張照片上畫的所有線條和方框嗎？')){ st.shapes = []; draw(); } };
+    // 手指（或滑鼠）在畫布上畫
+    let cur = null;
+    const pos = e => {
+      const r = cv.getBoundingClientRect();
+      const cx = (e.clientX - r.left) * cv.width / r.width, cy = (e.clientY - r.top) * cv.height / r.height;
+      return toOrig(cx, cy, st.rot, W, H);
+    };
+    cv.addEventListener('pointerdown', e => {
+      if(cur || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      try { cv.setPointerCapture(e.pointerId); } catch(x){}
+      const [x, y] = pos(e);
+      cur = { id: e.pointerId, s: st.tool === 'box' ? { t: 'box', c: st.color, w: lw, x0: x, y0: y, x1: x, y1: y } : { t: 'pen', c: st.color, w: lw, pts: [x, y] } };
+      st.shapes.push(cur.s); redraw(); e.preventDefault();
+    });
+    cv.addEventListener('pointermove', e => {
+      if(!cur || e.pointerId !== cur.id) return;
+      const [x, y] = pos(e);
+      if(cur.s.t === 'box'){ cur.s.x1 = x; cur.s.y1 = y; } else cur.s.pts.push(x, y);
+      redraw(); e.preventDefault();
+    });
+    const end = e => {
+      if(!cur || e.pointerId !== cur.id) return;
+      const s = cur.s; cur = null;
+      if(s.t === 'box' && Math.abs(s.x1 - s.x0) < lw * 2 && Math.abs(s.y1 - s.y0) < lw * 2) st.shapes.pop();   // 太小的方框當成誤觸
+      redraw();
+    };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    const close = v => { o.remove(); resolve(v); };
+    o.querySelector('#ecancel').onclick = () => close(null);
+    o.querySelector('#edone').onclick = () => {
+      if(!st.rot && !st.shapes.length){ close(Object.assign(p, { full: p.src, thumb: shrink(img, 320, 0.7), original: '', edit: null })); return; }
+      renderEdit(cv, img, st.rot, st.shapes);
+      const full = cv.toDataURL('image/jpeg', 0.85), thumb = shrink(cv, 320, 0.7);
+      let original = '';
+      if(st.shapes.length){ renderEdit(cv, img, st.rot, null); original = cv.toDataURL('image/jpeg', 0.85); }   // 畫過才另外存原圖（轉好方向、沒有畫線）
+      close(Object.assign(p, { full, thumb, original, edit: { rot: st.rot, shapes: st.shapes } }));
+    };
+  });
+}
+// 待上傳照片的小圖：可以移除、編輯、標記 BEFORE／AFTER
+const PHASE_NEXT = { '': 'BEFORE', 'BEFORE': 'AFTER', 'AFTER': '' };
+function draftTiles(list, box, onChange){
+  box.innerHTML = list.map((p, i) => `\x3Cdiv class="dtile">\x3Cdiv class="ph">\x3Cimg src="${p.thumb}" alt="">${p.phase ? `\x3Cspan class="phase ${p.phase === 'AFTER' ? 'after' : ''}">${p.phase}\x3C/span>` : ''}${p.edit ? '\x3Cspan class="edited">已編輯\x3C/span>' : ''}\x3Cbutton class="rm" data-rm="${i}" aria-label="移除這張">×\x3C/button>\x3C/div>
+    \x3Cdiv class="dbtns">\x3Cbutton class="btn small" data-edit="${i}">編輯\x3C/button>\x3Cbutton class="btn small" data-phase="${i}" aria-label="標記 BEFORE 或 AFTER">${p.phase || '標記'}\x3C/button>\x3C/div>\x3C/div>`).join('');
+  box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { list.splice(Number(b.dataset.rm), 1); onChange(); });
+  box.querySelectorAll('[data-phase]').forEach(b => b.onclick = () => { const p = list[Number(b.dataset.phase)]; p.phase = PHASE_NEXT[p.phase || '']; onChange(); });
+  box.querySelectorAll('[data-edit]').forEach(b => b.onclick = async () => {
+    try { await editPhoto(list[Number(b.dataset.edit)]); } catch(e){ toast(e.message, true); }
+    onChange();
+  });
+}
+// 案件頁加照片：選好之後先預覽，可以編輯、標記，再一起上傳
+function uploadSheet(c, type, list){
+  const o = document.createElement('div'); o.className = 'overlay';
+  o.innerHTML = `\x3Cdiv class="sheet" role="dialog" aria-label="上傳照片">\x3Ch2>上傳「${esc(type)}」照片\x3C/h2>
+    \x3Cp class="empty" style="margin-top:-4px">需要的話可以先編輯（畫筆、框選、轉向）或標記 BEFORE／AFTER，不需要就直接上傳。\x3C/p>
+    \x3Cdiv class="dtiles" id="utiles">\x3C/div>
+    ${S.lead ? '' : `\x3Clabel class="f" for="ucode">你的人員代碼\x3C/label>\x3Cinput type="text" id="ucode" autocomplete="off" autocapitalize="characters" style="max-width:200px">`}
+    \x3Cdiv class="err-text" id="uerr">\x3C/div>
+    \x3Cdiv class="row2">\x3Cbutton class="btn" id="ucancel">取消\x3C/button>\x3Cbutton class="btn primary" id="uok">上傳\x3C/button>\x3C/div>\x3C/div>`;
+  document.body.appendChild(o);
+  const box = o.querySelector('#utiles'), ok = o.querySelector('#uok');
+  const paint = () => { draftTiles(list, box, paint); ok.textContent = `上傳 ${list.length} 張`; ok.disabled = !list.length; };
+  paint();
+  o.querySelector('#ucancel').onclick = () => o.remove();
+  ok.onclick = async () => {
+    const code = S.lead ? '' : o.querySelector('#ucode').value.trim();
+    if(!S.lead && !code){ o.querySelector('#uerr').textContent = '請輸入你的人員代碼'; return; }
+    try { await uploadAll(c.id, code, list, !!S.lead); busy(); o.remove(); toast('照片已上傳'); }
+    catch(e){ busy(); o.querySelector('#uerr').textContent = e.message; }
+  };
+}
+
+/* ---------- 大圖：左右滑看上一張、下一張；編輯過的可以切換看原圖 ---------- */
+function openGallery(list, index){
+  if(!list.length) return;
+  let i = Math.max(0, Math.min(index, list.length - 1)), showOrig = false, swipedAt = 0;
+  const o = document.createElement('div'); o.className = 'overlay lightbox';
+  o.innerHTML = `\x3Cimg alt="照片放大">\x3Cbutton class="nav prev" aria-label="上一張">‹\x3C/button>\x3Cbutton class="nav next" aria-label="下一張">›\x3C/button>
+    \x3Cdiv class="cap">\x3Cspan id="gcap">\x3C/span> \x3Cbutton class="btn small" id="gorig" hidden>看原圖\x3C/button>\x3C/div>`;
+  document.body.appendChild(o);
+  const img = o.querySelector('img'), cap = o.querySelector('#gcap'), orig = o.querySelector('#gorig');
+  let token = 0;
+  const show = () => {
+    const p = list[i], fid = showOrig && p.originalFileId ? p.originalFileId : p.fileId, my = ++token;
+    img.src = showOrig ? photoUrl(fid, 400) : p.thumb;   // 先放小圖，大圖載完再換
+    cap.textContent = `#${p.num}／${list.length}　${p.type}・${p.by}${p.phase ? '　' + p.phase : ''}${showOrig ? '（原圖）' : ''}`;
+    orig.hidden = !p.edited; orig.textContent = showOrig ? '看編輯後' : '看原圖';
+    o.querySelector('.prev').hidden = i === 0; o.querySelector('.next').hidden = i === list.length - 1;
+    const big = new Image();
+    big.onload = () => { if(my === token) img.src = big.src; };
+    big.onerror = () => { if(!big.dataset.fb){ big.dataset.fb = '1'; big.src = photoUrl2(fid, 1600); } };
+    big.src = photoUrl(fid, 1600);
+  };
+  const go = d => { const n = i + d; if(n < 0 || n >= list.length) return; i = n; showOrig = false; show(); };
+  o.querySelector('.prev').onclick = e => { e.stopPropagation(); go(-1); };
+  o.querySelector('.next').onclick = e => { e.stopPropagation(); go(1); };
+  orig.onclick = e => { e.stopPropagation(); showOrig = !showOrig; show(); };
+  const close = () => { o.remove(); document.removeEventListener('keydown', key); };
+  o.onclick = () => { if(Date.now() - swipedAt > 400) close(); };
+  const key = e => { if(e.key === 'ArrowLeft') go(-1); else if(e.key === 'ArrowRight') go(1); else if(e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  // 單指左右滑換張；兩指放大時不換張
+  let sx = 0, sy = 0, multi = false;
+  o.addEventListener('touchstart', e => { multi = e.touches.length > 1; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  o.addEventListener('touchmove', e => { if(e.touches.length > 1) multi = true; }, { passive: true });
+  o.addEventListener('touchend', e => {
+    if(multi || e.touches.length) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    const zoomed = window.visualViewport && window.visualViewport.scale > 1.05;
+    if(!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5){ swipedAt = Date.now(); go(dx < 0 ? 1 : -1); }
+  });
+  show();
+}
+
 function fatal(msg){
   $app.innerHTML = `\x3Ch1>盤點系統\x3C/h1>\x3Cdiv class="notice warn">${esc(msg)}\x3C/div>\x3Cbutton class="btn" id="retry">重新載入\x3C/button>`;
   document.getElementById('retry').onclick = openHome;
@@ -565,6 +748,42 @@ function renderHome(){
 }
 
 /* ---------- 開新盤點單 ---------- */
+/* ---------- 文字自動暫存：開單表單、下一步表單打的字存在這台裝置，送出成功才清掉 ---------- */
+const DRAFT_NEW = 'inv_draft_new';
+function saveLocal(k, v){ try { if(v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch(e){} }
+function loadLocal(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
+function collectNew(){
+  const v = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  return {
+    code: v('code'), scene: v('scene'), store: v('store'), note: v('note'),
+    items: Array.from(document.querySelectorAll('#rows .item')).map(r => ({
+      main: r.querySelector('input[type=radio]').checked, sku: r.querySelector('.sku').value, brand: r.querySelector('.brand').value,
+      brandOther: r.querySelector('.brand-other').value, model: r.querySelector('.model').value, spec: r.querySelector('.spec').value,
+      sys: r.querySelector('.qa').value, paper: r.querySelector('.qb').value, stock: r.querySelector('.qc').value
+    }))
+  };
+}
+function newHasText(d){ return !!(d && (d.code || d.scene || d.store || d.note || (d.items || []).some(it => it.sku || it.brand || it.brandOther || it.model || it.spec || it.sys !== '' || it.paper !== '' || it.stock !== ''))); }
+function saveNewDraft(){ if(S.view && S.view.type === 'new'){ const d = collectNew(); saveLocal(DRAFT_NEW, newHasText(d) ? d : null); } }
+function restoreNew(d){
+  const set = (id, val) => { const el = document.getElementById(id); if(el && val != null) el.value = val; };
+  set('code', d.code); set('scene', d.scene); set('store', d.store); set('note', d.note);
+  const rows = document.getElementById('rows'); rows.innerHTML = '';
+  const items = d.items && d.items.length ? d.items : [{ main: true }];
+  items.forEach(it => {
+    addRow(!!it.main);
+    const r = rows.lastElementChild;
+    const q = (sel, val) => { if(val != null) r.querySelector(sel).value = val; };
+    q('.sku', it.sku); q('.model', it.model); q('.spec', it.spec); q('.qa', it.sys); q('.qb', it.paper); q('.qc', it.stock);
+    const sel = r.querySelector('.brand');
+    if(it.brand && Array.from(sel.options).some(o => o.value === it.brand)) sel.value = it.brand;
+    else if(it.brand){ sel.value = '__other'; }
+    if(sel.value === '__other'){ const o = r.querySelector('.brand-other'); o.hidden = false; o.value = it.brandOther || (it.brand !== '__other' ? it.brand : '') || ''; }
+  });
+  renumberRows();
+}
+function actDraftKey(id){ return 'inv_draft_act_' + id; }
+
 const NEW_TYPES = [['紙本頁面', '該款全部尺寸、花色的存貨本頁面', true], ['周邊資料', '前後頁、可能誤寫的地方', false], ['結帳留證', '結帳時拍的帽子或箱子', false], ['現貨', '現場的帽子', false]];
 function renderNew(){
   S.view = { type: 'new' };   // 開單時首頁資料更新也不會蓋掉表單
@@ -586,11 +805,21 @@ function renderNew(){
     \x3Cbutton class="btn primary block" id="submit" style="margin-top:8px">送出盤點單\x3C/button>`;
   bindTop(renderHome);
   addRow(true);
-  document.getElementById('addrow').onclick = () => addRow(false);
+  document.getElementById('addrow').onclick = () => { addRow(false); saveNewDraft(); };
   renderPhotoGroups();
   document.getElementById('submit').onclick = submitNew;
+  const saved = loadLocal(DRAFT_NEW);
+  if(newHasText(saved)){
+    restoreNew(saved);
+    const n = document.createElement('div'); n.className = 'notice'; n.id = 'restored';
+    n.innerHTML = '已帶回上次未送出的內容（照片需要重新選）。\x3Cbutton class="btn small" id="clearDraft" style="margin-left:8px">清空重填\x3C/button>';
+    $app.querySelector('h1').after(n);
+    document.getElementById('clearDraft').onclick = () => { if(confirm('要清空這張還沒送出的盤點單嗎？')){ saveLocal(DRAFT_NEW, null); renderNew(); } };
+  }
+  $app.oninput = $app.onchange = () => { saveNewDraft(); };
 }
 function renumberRows(){
+  setTimeout(saveNewDraft, 0);
   document.querySelectorAll('#rows .item').forEach((r, i) => {
     r.querySelector('.no').textContent = '品項 ' + (i + 1);
     r.classList.toggle('main', r.querySelector('input[type=radio]').checked);
@@ -628,14 +857,21 @@ function renderPhotoGroups(){
   box.innerHTML = NEW_TYPES.map(([t, hint, req]) => {
     const list = S.draft.photos.map((p, i) => [p, i]).filter(([p]) => p.type === t);
     return `\x3Cdiv class="pgroup">\x3Ch3>${esc(t)}${req ? ' \x3Cem>必填\x3C/em>' : ''}｜${esc(hint)}\x3C/h3>
-      \x3Cdiv class="photos">${list.map(([p, i]) => `\x3Cdiv class="ph">\x3Cimg src="${p.thumb}" alt="">\x3Cbutton class="rm" data-rm="${i}" aria-label="移除">×\x3C/button>\x3C/div>`).join('')}\x3C/div>
+      \x3Cdiv class="dtiles" data-group="${esc(t)}">\x3C/div>
       \x3Clabel class="btn small file">＋ 拍照或選照片\x3Cinput type="file" accept="image/*" multiple data-type="${esc(t)}">\x3C/label>\x3C/div>`;
   }).join('');
-  box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { S.draft.photos.splice(Number(b.dataset.rm), 1); renderPhotoGroups(); });
+  // 每一類各自一組小圖；移除、編輯、標記改的是 S.draft.photos 裡同一個物件
+  box.querySelectorAll('[data-group]').forEach(g => {
+    const sub = S.draft.photos.filter(p => p.type === g.dataset.group);
+    draftTiles(sub, g, () => {
+      S.draft.photos = S.draft.photos.filter(p => p.type !== g.dataset.group || sub.indexOf(p) >= 0);
+      renderPhotoGroups();
+    });
+  });
   box.querySelectorAll('input[type=file]').forEach(inp => inp.onchange = async () => {
     const files = Array.from(inp.files || []); if(!files.length) return;
     busy('處理照片…');
-    try { for(const f of files){ const im = await makeImages(f); S.draft.photos.push({ type: inp.dataset.type, full: im.full, thumb: im.thumb }); } }
+    try { for(const f of files){ const im = await makeImages(f); S.draft.photos.push(newDraftPhoto(inp.dataset.type, im)); } }
     catch(e){ toast(e.message, true); }
     busy(); renderPhotoGroups();
   });
@@ -673,6 +909,7 @@ async function submitNew(){
   let id = null;
   try {
     busy('建立盤點單…'); id = await call('createCase', data);
+    saveLocal(DRAFT_NEW, null);   // 已經存成草稿，文字暫存可以清掉
     const ps = S.draft.photos;
     await uploadAll(id, data.code, ps, false);
     busy('送出中…'); await call('finalizeCase', id, data.code);
@@ -717,7 +954,7 @@ async function openCase(id, keepScroll){
     if(sub.first){ sub.first = false; busy(); renderCase(sub.d); return; }
     if(!(S.view && S.view.type === 'case' && S.view.id === id)) return;
     // 正在填寫表單或看大圖時不打斷，改成顯示「有新的更新」
-    const typing = document.querySelector('.overlay') || (document.getElementById('actform') && !document.getElementById('actform').hidden);
+    const typing = document.querySelector('.overlay, .editor') || (document.getElementById('actform') && !document.getElementById('actform').hidden);
     if(typing){ showUpdated(() => renderCase(sub.d, true)); }
     else renderCase(sub.d, true);
   };
@@ -730,7 +967,7 @@ async function openCase(id, keepScroll){
     update();
   }, fail));
   sub.offs.push(onSnapshot(collection(ref, 'photos'), snap => {
-    sub.photos = snap.docs.map(d => { const p = d.data(); return { id: d.id, fileId: p.fileId || d.id, num: Number(p.num) || 0, type: p.type || '', code: String(p.code || '').toUpperCase(), by: p.by || '', at: iso(p.at), thumb: photoUrl(p.fileId || d.id, 400) }; })
+    sub.photos = snap.docs.map(d => { const p = d.data(); return { id: d.id, fileId: p.fileId || d.id, originalFileId: p.originalFileId || '', edited: !!p.edited, phase: p.phase || '', num: Number(p.num) || 0, type: p.type || '', code: String(p.code || '').toUpperCase(), by: p.by || '', at: iso(p.at), thumb: photoUrl(p.fileId || d.id, 400) }; })
       .sort((a, b) => a.num - b.num);
     update();
   }, fail));
@@ -738,7 +975,7 @@ async function openCase(id, keepScroll){
 function showUpdated(apply){
   if(document.querySelector('.updated')) return;
   const b = document.createElement('button'); b.className = 'btn primary updated'; b.textContent = '案件有新的更新，點這裡查看';
-  b.onclick = () => { b.remove(); const o = document.querySelector('.overlay'); if(o) o.remove(); apply(); };
+  b.onclick = () => { b.remove(); if(document.querySelector('.editor')) return; const o = document.querySelector('.lightbox'); if(o) o.remove(); apply(); };
   document.body.appendChild(b);
 }
 function defaultPhotoType(status){
@@ -758,7 +995,7 @@ function attachPhotos(d){
   return { byEvent, pending };
 }
 function photoThumb(p){
-  return `\x3Cbutton class="ph" data-photo="${esc(p.fileId)}" data-cap="#${p.num} ${esc(p.type)}・${esc(p.by)}" aria-label="放大照片 #${p.num}">\x3Cimg src="${esc(p.thumb)}" data-fid="${esc(p.fileId)}" data-w="400" onerror="photoFallback(this)" loading="lazy" alt="">\x3Cspan class="num">#${p.num}\x3C/span>\x3Cspan class="ptag">${esc(p.type)}\x3C/span>\x3C/button>`;
+  return `\x3Cbutton class="ph" data-photo="${esc(p.fileId)}" aria-label="放大照片 #${p.num}">\x3Cimg src="${esc(p.thumb)}" data-fid="${esc(p.fileId)}" data-w="400" onerror="photoFallback(this)" loading="lazy" alt="">${p.phase ? `\x3Cspan class="phase ${p.phase === 'AFTER' ? 'after' : ''}">${esc(p.phase)}\x3C/span>` : ''}\x3Cspan class="num">#${p.num}\x3C/span>\x3Cspan class="ptag">${esc(p.type)}\x3C/span>\x3C/button>`;
 }
 function renderCase(d, keepScroll){
   const y = keepScroll ? window.scrollY : 0;
@@ -797,7 +1034,7 @@ function renderCase(d, keepScroll){
     ${draft ? `\x3Cdiv class="actions">\x3Cbutton class="btn primary" id="finalize">送出盤點單\x3C/button>\x3C/div>` : final ? '' : nextStepHtml(c, d)}`;
   bindTop(() => { stopCase(); if(S.backTo === 'history'){ S.backTo = null; renderHistory(true); } else openHome(); });
   document.getElementById('reload').onclick = () => location.reload();
-  $app.querySelectorAll('[data-photo]').forEach(b => b.onclick = () => openPhoto(b.dataset.photo, b.querySelector('img').src, b.dataset.cap));
+  $app.querySelectorAll('[data-photo]').forEach(b => b.onclick = () => openGallery(d.photos, d.photos.findIndex(p => p.fileId === b.dataset.photo)));
   if(keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
 
   const paper = document.getElementById('paper');
@@ -810,16 +1047,12 @@ function renderCase(d, keepScroll){
   if(pfile) pfile.onchange = async () => {
     const files = Array.from(pfile.files || []); if(!files.length) return;
     const type = document.getElementById('ptype').value;
-    const r = S.lead ? { code: '' } : await ask({ title: `上傳 ${files.length} 張「${type}」照片`, okLabel: '上傳' });
-    if(!r){ pfile.value = ''; return; }
-    try {
-      busy('處理照片…');
-      const list = [];
-      for(const f of files){ const im = await makeImages(f); list.push({ type, full: im.full }); }
-      await uploadAll(c.id, r.code, list, !!S.lead);
-      busy(); toast('照片已上傳');
-    } catch(e){ busy(); toast(e.message, true); }
-    openCase(c.id);
+    busy('處理照片…');
+    const list = [];
+    try { for(const f of files){ list.push(newDraftPhoto(type, await makeImages(f))); } }
+    catch(e){ toast(e.message, true); }
+    busy(); pfile.value = '';
+    if(list.length) uploadSheet(c, type, list);
   };
 
   const fin = document.getElementById('finalize');
@@ -917,7 +1150,20 @@ function bindNextStep(c, d){
       ${store ? `\x3Clabel class="f" for="ncode">你的人員代碼\x3C/label>\x3Cinput type="text" id="ncode" autocomplete="off" autocapitalize="characters" style="max-width:200px">` : ''}
       \x3Cdiv class="err-text" id="nerr2">\x3C/div>
       \x3Cbutton class="btn ${a.danger ? 'danger' : 'primary'} block" id="nsend" style="margin-top:12px">送出：${esc(a.label)}\x3C/button>`;
-    const first = form.querySelector('textarea,input'); if(first) first.focus();
+    // 帶回這張案件上次沒送出的內容
+    const dk = actDraftKey(c.id), saved = loadLocal(dk);
+    if(saved && saved.key === a.key){
+      a.fields.forEach((f, i) => { if(saved.values && saved.values[i] != null) document.getElementById('nf' + i).value = saved.values[i]; });
+      if(store && saved.code) document.getElementById('ncode').value = saved.code;
+      const n = document.createElement('p'); n.className = 'empty'; n.style.margin = '6px 0 0'; n.textContent = '已帶回上次未送出的內容';
+      form.prepend(n);
+    }
+    form.oninput = () => {
+      const values = a.fields.map((f, i) => document.getElementById('nf' + i).value);
+      const code = store ? document.getElementById('ncode').value : '';
+      saveLocal(dk, values.some(v => v.trim()) || code.trim() ? { key: a.key, values, code } : null);
+    };
+    const first = form.querySelector('textarea,input'); if(first && !(saved && saved.key === a.key)) first.focus();
     document.getElementById('nsend').onclick = async () => {
       const err = document.getElementById('nerr2'); err.textContent = '';
       const values = {};
@@ -932,10 +1178,17 @@ function bindNextStep(c, d){
       busy('送出中…');
       try {
         await call('doAction', c.id, a.key, values, code, '', !store);
+        saveLocal(dk, null);
         busy(); toast(`已送出：${a.label}`); openCase(c.id);
       } catch(e){ busy(); err.textContent = e.message; }
     };
   });
+  // 有未送出的內容，而且那個動作現在還能按，就自動打開
+  const saved = loadLocal(actDraftKey(c.id));
+  if(saved){
+    const btn = $app.querySelector(`[data-choice="${saved.key}"]`);
+    if(btn) btn.click(); else if(!actionsFor(c).some(x => x.key === saved.key)) saveLocal(actDraftKey(c.id), null);   // 案件已經往下一步走，舊內容用不到了
+  }
 }
 
 /* ---------- 啟動 ---------- */
