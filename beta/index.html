@@ -138,9 +138,9 @@ details.allph summary{cursor:pointer;font-weight:500;padding:4px 0}
 dl.info{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:15px}
 dl.info dt{color:var(--muted)} dl.info dd{margin:0}
 .betabar{background:#6B4FA0;color:#fff;font-size:13px;text-align:center;padding:5px 10px}
-.sku{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:14px;letter-spacing:.03em;background:var(--ink);color:var(--card);border-radius:6px;padding:1px 7px}
+.skutag{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:14px;letter-spacing:.03em;background:var(--ink);color:var(--card);border-radius:6px;padding:1px 7px}
 .case .skus{margin-top:4px;display:flex;flex-wrap:wrap;gap:4px}
-.case .skus .sku{font-size:12.5px;padding:0 6px}
+.case .skus .skutag{font-size:12.5px;padding:0 6px}
 .updated{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:15;box-shadow:0 2px 10px rgba(0,0,0,.25)}
 .lightbox .cap{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;color:#fff;font-size:14px}
 </style>
@@ -486,7 +486,7 @@ function ask(opt){
 function caseCard(c){
   const dl = c.deadline ? `\x3Cspan class="${c.overdue ? 'late' : 'm'}">期限 ${day(c.deadline)}${c.overdue ? '（逾期）' : ''}\x3C/span>` : '';
   return `\x3Cbutton class="card case ${esc(c.stage)}" data-case="${esc(c.id)}">\x3Cdiv class="t">\x3Cspan class="id">${esc(c.id)}\x3C/span>\x3Cspan class="chip ${esc(c.stage)}">${esc(c.status)}\x3C/span>${c.stage === '盤點長' && c.progress ? `\x3Cspan class="progress">${esc(c.progress)}\x3C/span>` : ''}${dl}\x3C/div>
-    \x3Cdiv class="m">${esc(c.store)}｜型號 ${esc(c.model)}｜現貨−系統 ${signed(c.diff)}｜${esc(c.scene)}・${esc(c.finder)}\x3C/div>${c.closedAt ? `\x3Cdiv class="closed-info">開單 ${day(c.created)}・${esc(c.status)} ${day(c.closedAt)}${c.closeType && c.closeType !== '撤銷' ? '・' + esc(c.closeType) : ''}\x3C/div>` : ''}${(c.skus || []).length ? `\x3Cdiv class="skus">${c.skus.map(k => `\x3Cspan class="sku">${esc(k)}\x3C/span>`).join('')}\x3C/div>` : ''}\x3C/button>`;
+    \x3Cdiv class="m">${esc(c.store)}｜型號 ${esc(c.model)}｜現貨−系統 ${signed(c.diff)}｜${esc(c.scene)}・${esc(c.finder)}\x3C/div>${c.closedAt ? `\x3Cdiv class="closed-info">開單 ${day(c.created)}・${esc(c.status)} ${day(c.closedAt)}${c.closeType && c.closeType !== '撤銷' ? '・' + esc(c.closeType) : ''}\x3C/div>` : ''}${(c.skus || []).length ? `\x3Cdiv class="skus">${c.skus.map(k => `\x3Cspan class="skutag">${esc(k)}\x3C/span>`).join('')}\x3C/div>` : ''}\x3C/button>`;
 }
 function section(title, list, empty){
   return `\x3Ch2>${esc(title)}（${list.length}）\x3C/h2>${list.length ? list.map(caseCard).join('') : `\x3Cp class="empty">${esc(empty)}\x3C/p>`}`;
@@ -783,7 +783,7 @@ function renderCase(d, keepScroll){
       ${c.note ? `\x3Cdt>備註\x3C/dt>\x3Cdd style="white-space:pre-wrap">${esc(c.note)}\x3C/dd>` : ''}
     \x3C/dl>\x3C/div>
     \x3Ch2>可能誤差的品項\x3C/h2>\x3Cdiv class="card" style="overflow-x:auto">\x3Ctable class="items">\x3Cthead>\x3Ctr>\x3Cth class="n">\x3Cspan class="q a">(A) 系統\x3C/span>\x3C/th>\x3Cth class="n">\x3Cspan class="q b">(B) 紙本\x3C/span>\x3C/th>\x3Cth class="n">\x3Cspan class="q c">(C) 現貨\x3C/span>\x3C/th>\x3Cth class="n">差異\x3C/th>\x3C/tr>\x3C/thead>
-      \x3Ctbody>${d.items.map(it => `\x3Ctr class="nm">\x3Ctd colspan="4">${it.main ? '★ ' : ''}${it.sku ? `\x3Cspan class="sku">${esc(it.sku)}\x3C/span> ` : ''}\x3Cb>${esc([it.brand, it.model].filter(Boolean).join(' '))}\x3C/b> ${esc(it.spec)}\x3C/td>\x3C/tr>\x3Ctr>\x3Ctd class="n">${esc(it.sys)}\x3C/td>\x3Ctd class="n">${esc(it.paper)}\x3C/td>\x3Ctd class="n">${esc(it.stock)}\x3C/td>\x3Ctd class="n">\x3Cb>${signed(it.diff)}\x3C/b>\x3C/td>\x3C/tr>`).join('')}\x3C/tbody>\x3C/table>
+      \x3Ctbody>${d.items.map(it => `\x3Ctr class="nm">\x3Ctd colspan="4">${it.main ? '★ ' : ''}${it.sku ? `\x3Cspan class="skutag">${esc(it.sku)}\x3C/span> ` : ''}\x3Cb>${esc([it.brand, it.model].filter(Boolean).join(' '))}\x3C/b> ${esc(it.spec)}\x3C/td>\x3C/tr>\x3Ctr>\x3Ctd class="n">${esc(it.sys)}\x3C/td>\x3Ctd class="n">${esc(it.paper)}\x3C/td>\x3Ctd class="n">${esc(it.stock)}\x3C/td>\x3Ctd class="n">\x3Cb>${signed(it.diff)}\x3C/b>\x3C/td>\x3C/tr>`).join('')}\x3C/tbody>\x3C/table>
       \x3Cp class="qnote">\x3Cspan class="q a">(A)\x3C/span> 系統數量＝線上系統　\x3Cspan class="q b">(B)\x3C/span> 紙本數量＝存貨本　\x3Cspan class="q c">(C)\x3C/span> 現貨數量＝實際點到\x3Cbr>差異＝(C) 現貨 − (A) 系統；正數表示現貨比系統多。\x3C/p>\x3C/div>
     \x3Ch2>處理紀錄\x3C/h2>\x3Cdiv class="card">\x3Cul class="tl">${d.events.map((e, i) => `\x3Cli>\x3Cdiv class="w">${when(e.at)}・${esc(e.by)}${e.device ? '・' + esc(e.device) : ''}\x3C/div>\x3Cb>${esc(e.action)}\x3C/b>${e.to && e.to !== e.from ? `\x3Cspan class="empty">　→ ${esc(e.to)}\x3C/span>` : ''}${e.content ? `\x3Cp>${esc(e.content)}\x3C/p>` : ''}${att.byEvent[i] && att.byEvent[i].length ? `\x3Cdiv class="photos tlph">${att.byEvent[i].map(photoThumb).join('')}\x3C/div>` : ''}\x3C/li>`).join('')}\x3C/ul>\x3C/div>
     \x3Ch2>照片（${d.photos.length}）\x3C/h2>\x3Cdiv class="card">
