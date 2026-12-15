@@ -146,7 +146,7 @@ dl.info dt{color:var(--muted)} dl.info dd{margin:0}
 </style>
 </head>
 <body>
-<div class="betabar">測試版｜資料來自 Firestore，目前只能查看，不能開單或送出動作</div>
+<div class="betabar">測試版｜資料存在 Firestore，測試開的單案號以 T- 開頭，不影響正式系統</div>
 <div class="wrap" id="app"><p class="empty">載入中…</p></div>
 <script>
 window.onerror = function(msg, src, line){
@@ -324,15 +324,31 @@ function resetDevice(){
   location.reload();
 }
 
-/* ---------- 呼叫後台（測試版只開放查詢） ---------- */
-const READONLY_MSG = '測試版目前只能查看，開單、上傳照片和送出動作會在下一階段開放';
+/* ---------- 呼叫後台（寫入、登入、歷史查詢） ---------- */
 async function call(fn, ...args){
-  if(fn !== 'searchCases') throw new Error(READONLY_MSG);
-  const out = await post({ fn, q: args[0] });
-  if(out.ok) return out.data;
-  if(out.auth){ S.account = null; await ensureAccount(); const again = await post({ fn, q: args[0] }); if(again.ok) return again.data; throw new Error(again.error || '發生錯誤'); }
-  throw new Error(out.error || '發生錯誤');
+  for(let attempt = 0; attempt < 2; attempt++){
+    const out = await post({ fn, args });
+    if(out.ok) return out.data;
+    if(out.session){ clearLead(); refreshView(); throw new Error(out.error || '盤點長登入已逾時，請重新登入'); }
+    if(out.auth && attempt === 0){ S.account = null; await ensureAccount(); continue; }
+    throw new Error(out.error || '發生錯誤');
+  }
 }
+// 照片同時上傳 3 張；編號由後台依存檔順序給
+async function uploadAll(id, code, list, asLead){
+  let next = 0, done = 0; const errs = [];
+  busy(`上傳照片 0／${list.length}…`);
+  const worker = async () => {
+    while(next < list.length){
+      const p = list[next++];
+      try { await call('uploadPhoto', id, code, p.type, p.full, asLead); } catch(e){ errs.push(e.message); }
+      done++; busy(`上傳照片 ${done}／${list.length}…`);
+    }
+  };
+  await Promise.all([worker(), worker(), worker()]);
+  if(errs.length) throw new Error(`${errs.length} 張照片上傳失敗：${errs[0]}`);
+}
+
 let busyEl = null;
 function busy(text){
   if(!text){ if(busyEl){ busyEl.remove(); busyEl = null; } return; }
@@ -392,8 +408,42 @@ function refreshView(){
 }
 function clearLead(){ S.lead = null; try { sessionStorage.removeItem('inv_lead'); } catch(e){} }
 // 盤點長／老闆登入要到下一階段（寫入功能）才接上
-function leadLogin(){ toast(READONLY_MSG, true); }
-function leadLogout(){ clearLead(); refreshView(); }
+// 盤點長／老闆登入：只存在這次開啟的 App 裡；30 分鐘沒有操作就自動登出（後台也會同時失效）
+const LEAD_IDLE_MS = 30 * 60 * 1000;
+let lastActive = Date.now();
+try { const l = JSON.parse(sessionStorage.getItem('inv_lead') || 'null'); if(l) S.lead = l; } catch(e){}
+['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { lastActive = Date.now(); }, { passive: true }));
+setInterval(() => { if(S.lead && Date.now() - lastActive > LEAD_IDLE_MS){ leadLogout(true); } }, 30000);
+function leadLogin(){
+  const o = document.createElement('div'); o.className = 'overlay';
+  o.innerHTML = `\x3Cdiv class="sheet" role="dialog" aria-label="盤點長／老闆登入">\x3Ch2>盤點長／老闆登入\x3C/h2>
+    \x3Cp class="empty">登入後，這台裝置會顯示盤點長（或老闆）的操作，送出時不用再輸入代碼和密碼。30 分鐘沒有操作、或關掉 App，就會自動登出。\x3C/p>
+    \x3Cdiv style="display:flex;gap:8px">\x3Cdiv style="flex:1">\x3Clabel class="f" for="lcode">人員代碼\x3C/label>\x3Cinput type="text" id="lcode" autocomplete="off" autocapitalize="characters">\x3C/div>
+    \x3Cdiv style="flex:1">\x3Clabel class="f" for="lpin">密碼\x3C/label>\x3Cinput type="password" id="lpin" autocomplete="off">\x3C/div>\x3C/div>
+    \x3Cdiv class="err-text" id="lerr">\x3C/div>
+    \x3Cdiv class="row2">\x3Cbutton class="btn" id="lcancel">取消\x3C/button>\x3Cbutton class="btn primary" id="lok">登入\x3C/button>\x3C/div>\x3C/div>`;
+  document.body.appendChild(o);
+  o.onclick = e => { if(e.target === o) o.remove(); };
+  document.getElementById('lcancel').onclick = () => o.remove();
+  document.getElementById('lcode').focus();
+  document.getElementById('lok').onclick = async () => {
+    const code = document.getElementById('lcode').value.trim(), pin = document.getElementById('lpin').value.trim();
+    if(!code || !pin){ document.getElementById('lerr').textContent = '請輸入代碼和密碼'; return; }
+    busy('登入中…');
+    try {
+      const r = await call('leadLogin', code, pin);
+      S.lead = { name: r.name, role: r.role }; lastActive = Date.now();
+      try { sessionStorage.setItem('inv_lead', JSON.stringify(S.lead)); } catch(e){}
+      busy(); o.remove(); toast(`已進入${r.role}模式`); refreshView();
+    } catch(e){ busy(); document.getElementById('lerr').textContent = e.message; }
+  };
+}
+function leadLogout(auto){
+  const had = !!S.lead; clearLead();
+  if(had) call('leadLogout').catch(() => {});
+  toast(auto ? '閒置超過 30 分鐘，已自動登出盤點長模式' : '已登出');
+  refreshView();
+}
 
 function ask(opt){
   return new Promise(resolve => {
@@ -507,7 +557,7 @@ function renderHome(){
     \x3Ch2>用案號查詢\x3C/h2>\x3Cdiv style="display:flex;gap:8px">\x3Cinput type="search" id="q" placeholder="例如 P-D-261104-01">\x3Cbutton class="btn" id="qgo">開啟\x3C/button>\x3C/div>
     \x3Cp style="margin-top:20px">\x3Cbutton class="link" id="reload">重新整理\x3C/button>\x3C/p>`;
   bindTop();
-  document.getElementById('new').onclick = () => toast(READONLY_MSG, true);
+  document.getElementById('new').onclick = renderNew;
   document.getElementById('hist').onclick = () => renderHistory(false);
   document.getElementById('reload').onclick = () => location.reload();
   document.getElementById('qgo').onclick = () => { const v = document.getElementById('q').value.trim().toUpperCase(); if(v) openCase(v); };
@@ -517,6 +567,7 @@ function renderHome(){
 /* ---------- 開新盤點單 ---------- */
 const NEW_TYPES = [['紙本頁面', '該款全部尺寸、花色的存貨本頁面', true], ['周邊資料', '前後頁、可能誤寫的地方', false], ['結帳留證', '結帳時拍的帽子或箱子', false], ['現貨', '現場的帽子', false]];
 function renderNew(){
+  S.view = { type: 'new' };   // 開單時首頁資料更新也不會蓋掉表單
   const h = S.home;
   const pickStore = h.account.store === '全部';
   S.draft = { photos: [] };
@@ -546,7 +597,7 @@ function renumberRows(){
   });
 }
 function brandOptions(){
-  const list = (S.home && S.home.brands) || [];
+  const list = S.brands || [];
   return `\x3Coption value="">請選擇\x3C/option>${list.map(b => `\x3Coption>${esc(b)}\x3C/option>`).join('')}\x3Coption value="__other">其他（自行填入）\x3C/option>`;
 }
 function addRow(main){
@@ -623,7 +674,7 @@ async function submitNew(){
   try {
     busy('建立盤點單…'); id = await call('createCase', data);
     const ps = S.draft.photos;
-    for(let i = 0; i < ps.length; i++){ busy(`上傳照片 ${i + 1}／${ps.length}…`); await call('uploadPhoto', id, data.code, ps[i].type, ps[i].full, ps[i].thumb); }
+    await uploadAll(id, data.code, ps, false);
     busy('送出中…'); await call('finalizeCase', id, data.code);
     busy(); renderSubmitted(id, data.code);
   } catch(e){
@@ -633,6 +684,7 @@ async function submitNew(){
   }
 }
 function renderSubmitted(id, code){
+  S.view = { type: 'submitted' };
   $app.innerHTML = topBar(false) + `\x3Cdiv class="notice">\x3Ch2 style="margin-top:0">盤點單 ${esc(id)} 已送出\x3C/h2>
     \x3Cp>照片已經保存，\x3Cb>現在可以修改紙本存貨本\x3C/b>，讓紙本與現貨一致。改完請按下方按鈕。\x3C/p>\x3C/div>
     \x3Cbutton class="btn primary block" id="paper">紙本已修改\x3C/button>
@@ -761,11 +813,10 @@ function renderCase(d, keepScroll){
     const r = S.lead ? { code: '' } : await ask({ title: `上傳 ${files.length} 張「${type}」照片`, okLabel: '上傳' });
     if(!r){ pfile.value = ''; return; }
     try {
-      for(let i = 0; i < files.length; i++){
-        busy(`上傳照片 ${i + 1}／${files.length}…`);
-        const im = await makeImages(files[i]);
-        await call('uploadPhoto', c.id, r.code, type, im.full, im.thumb, S.lead ? S.lead.token : '');
-      }
+      busy('處理照片…');
+      const list = [];
+      for(const f of files){ const im = await makeImages(f); list.push({ type, full: im.full }); }
+      await uploadAll(c.id, r.code, list, !!S.lead);
       busy(); toast('照片已上傳');
     } catch(e){ busy(); toast(e.message, true); }
     openCase(c.id);
@@ -816,7 +867,7 @@ async function runSearch(more){
   }
   busy('搜尋中…');
   try {
-    const r = await call('searchCases', Object.assign({}, S.hist.q, { offset: S.hist.items.length, token: S.lead ? S.lead.token : '' }));
+    const r = await call('searchCases', Object.assign({}, S.hist.q, { offset: S.hist.items.length }));
     S.hist.items = S.hist.items.concat(r.items); S.hist.total = r.total;
     busy(); renderHistResults();
   } catch(e){ busy(); toast(e.message, true); }
@@ -880,7 +931,7 @@ function bindNextStep(c, d){
       if(a.danger && !confirm(`確定要${a.label}嗎？`)) return;
       busy('送出中…');
       try {
-        await call('doAction', c.id, a.key, values, code, '', store ? '' : S.lead.token);
+        await call('doAction', c.id, a.key, values, code, '', !store);
         busy(); toast(`已送出：${a.label}`); openCase(c.id);
       } catch(e){ busy(); err.textContent = e.message; }
     };
