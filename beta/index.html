@@ -115,6 +115,12 @@ details.allph summary{cursor:pointer;font-weight:500;padding:4px 0}
 .busy{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:30}
 .busy div{background:var(--card);padding:16px 22px;border-radius:12px;font-weight:500}
 .leadbar{display:flex;align-items:center;gap:10px;background:var(--lead);color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14.5px}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.agrid .lab{font-size:12.5px;color:var(--muted);display:block;margin-bottom:2px}
+.ahead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.arow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.brow{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+.brow .sp{flex:1;font-weight:500}
 .leadbar b{font-weight:700}.leadbar .sp{flex:1}.leadbar button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:500}
 .next{margin-top:18px}
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
@@ -575,7 +581,7 @@ function topBar(back){
   const a = S.account;
   const who = a ? (a.device || (a.store === '全部' ? '管理帳號' : a.store)) : '';
   const bar = `\x3Cdiv class="bar">${back ? '\x3Cbutton class="btn small" id="back">← 返回\x3C/button>' : ''}\x3Cspan class="sp">\x3C/span>\x3Cspan>\x3Cb>${esc(who)}\x3C/b>\x3C/span>${S.lead ? '' : '\x3Cbutton class="link" id="leadin">盤點長／老闆登入\x3C/button>'}${back ? '' : '\x3Cbutton class="link" id="signout">重設裝置碼\x3C/button>'}\x3C/div>`;
-  const lb = S.lead ? `\x3Cdiv class="leadbar">\x3Cspan>${esc(S.lead.role)}模式：\x3Cb>${esc(S.lead.name)}\x3C/b>\x3C/span>\x3Cspan class="sp">\x3C/span>\x3Cbutton id="leadout">登出\x3C/button>\x3C/div>` : '';
+  const lb = S.lead ? `\x3Cdiv class="leadbar">\x3Cspan>${esc(S.lead.role)}模式：\x3Cb>${esc(S.lead.name)}\x3C/b>\x3C/span>\x3Cspan class="sp">\x3C/span>${S.lead.role === '老闆' ? '\x3Cbutton id="admin">管理\x3C/button>' : ''}\x3Cbutton id="leadout">登出\x3C/button>\x3C/div>` : '';
   return bar + lb;
 }
 function bindTop(back){
@@ -583,10 +589,12 @@ function bindTop(back){
   const so = document.getElementById('signout'); if(so) so.onclick = () => { if(confirm('要清除這台裝置的裝置碼嗎？清除後需要重新輸入。')) resetDevice(); };
   const li = document.getElementById('leadin'); if(li) li.onclick = leadLogin;
   const lo = document.getElementById('leadout'); if(lo) lo.onclick = () => leadLogout(false);
+  const ad = document.getElementById('admin'); if(ad) ad.onclick = () => openAdmin('people');
 }
 function refreshView(){
   if(S.view && S.view.type === 'case') openCase(S.view.id, true);
   else if(S.view && S.view.type === 'history') renderHistory(false);
+  else if(S.view && S.view.type === 'admin'){ if(isOwner()) renderAdmin(S.view.tab); else openHome(); }
   else if(S.home) renderHome();
 }
 function clearLead(){ S.lead = null; try { sessionStorage.removeItem('inv_lead'); } catch(e){} }
@@ -1117,6 +1125,91 @@ function renderHistResults(){
     ${items.length < total ? `\x3Cbutton class="btn block more" id="hmore">載入更多（已顯示 ${items.length}／${total}）\x3C/button>` : ''}`;
   box.querySelectorAll('[data-case]').forEach(b => b.onclick = () => { S.backTo = 'history'; openCase(b.dataset.case); });
   const m = document.getElementById('hmore'); if(m) m.onclick = () => runSearch(true);
+}
+
+/* ---------- 管理頁（只有老闆登入後可以進入） ---------- */
+const ADMIN_TABS = [['people', '人員'], ['devices', '裝置碼'], ['brands', '廠牌'], ['settings', '設定']];
+const SETTING_HINTS = {
+  'webhook_盤點長': 'Discord 頻道的 webhook 網址', '系統網址': 'Discord 通知裡「開啟案件」的網址',
+  '盤點長期限天數': '盤點長要在幾天內處理', '老闆通知差異門檻': '查無原因時，差異達幾頂就通知老闆', '帽款月通知次數': '同一帽款當月 ±1 超過幾次就通知老闆'
+};
+function isOwner(){ return !!(S.lead && S.lead.role === '老闆'); }
+async function openAdmin(tab){
+  if(!isOwner()){ toast('只有老闆登入後可以進入管理頁', true); return; }
+  stopCase();
+  busy('載入管理資料…');
+  try { S.admin = await call('adminGet'); busy(); renderAdmin(tab || 'people'); }
+  catch(e){ busy(); toast(e.message, true); }
+}
+async function adminDo(label, fn, ...args){
+  busy('儲存中…');
+  try { await call(fn, ...args); S.admin = await call('adminGet'); busy(); toast(label); renderAdmin(S.view.tab); return true; }
+  catch(e){ busy(); toast(e.message, true); return false; }
+}
+function renderAdmin(tab, keepBrands){
+  S.view = { type: 'admin', tab };
+  const A = S.admin, opts = (list, v) => list.map(x => `\x3Coption ${x === v ? 'selected' : ''}>${esc(x)}\x3C/option>`).join('');
+  let body = '';
+  if(tab === 'people'){
+    body = `\x3Cdiv class="card">\x3Ch2 style="margin-top:0">新增人員\x3C/h2>\x3Cdiv class="agrid">
+        \x3Clabel>\x3Cspan class="lab">代碼\x3C/span>\x3Cinput type="text" id="np_code" autocapitalize="characters" autocomplete="off">\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">名字\x3C/span>\x3Cinput type="text" id="np_name" autocomplete="off">\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">角色\x3C/span>\x3Cselect id="np_role">${opts(A.roles, '門市')}\x3C/select>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">密碼（盤點長、老闆必填）\x3C/span>\x3Cinput type="text" id="np_pin" autocomplete="off">\x3C/label>\x3C/div>
+        \x3Cbutton class="btn primary small" id="np_add" style="margin-top:8px">新增\x3C/button>\x3C/div>
+      ${A.people.map((p, i) => `\x3Cdiv class="card">\x3Cdiv class="ahead">\x3Cb>${esc(p.code)}\x3C/b>\x3C/div>\x3Cdiv class="agrid">
+        \x3Clabel>\x3Cspan class="lab">名字\x3C/span>\x3Cinput type="text" data-p="${i}" data-k="name" value="${esc(p.name)}">\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">角色\x3C/span>\x3Cselect data-p="${i}" data-k="role">${opts(A.roles, p.role)}\x3C/select>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">密碼\x3C/span>\x3Cinput type="text" data-p="${i}" data-k="pin" value="${esc(p.pin)}" autocomplete="off">\x3C/label>\x3C/div>
+        \x3Cdiv class="arow">\x3Cbutton class="btn small primary" data-psave="${i}">儲存\x3C/button>\x3Cbutton class="btn small danger" data-pdel="${i}">刪除\x3C/button>\x3C/div>\x3C/div>`).join('')}`;
+  } else if(tab === 'devices'){
+    body = `\x3Cdiv class="card">\x3Ch2 style="margin-top:0">新增裝置碼\x3C/h2>\x3Cdiv class="agrid">
+        \x3Clabel>\x3Cspan class="lab">裝置碼\x3C/span>\x3Cspan style="display:flex;gap:6px">\x3Cinput type="text" id="nd_code" autocomplete="off">\x3Cbutton class="btn small" id="nd_gen" type="button">產生\x3C/button>\x3C/span>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">分店\x3C/span>\x3Cselect id="nd_store">\x3Coption value="">請選擇\x3C/option>${opts(A.stores, '')}\x3C/select>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">裝置名稱\x3C/span>\x3Cinput type="text" id="nd_name" placeholder="例如：北屯店手機" autocomplete="off">\x3C/label>\x3C/div>
+        \x3Cbutton class="btn primary small" id="nd_add" style="margin-top:8px">新增\x3C/button>\x3C/div>
+      ${A.devices.map((d, i) => `\x3Cdiv class="card">\x3Cdiv class="ahead">\x3Cb>${esc(d.name || '（未命名）')}\x3C/b>\x3Cspan class="empty" style="margin:0">裝置碼 ${esc(d.code)}\x3C/span>
+          \x3Cspan class="chip ${d.bound ? 'done' : ''}">${d.bound ? '已綁定' + (d.boundAt ? ' ' + day(d.boundAt) : '') : '未綁定'}\x3C/span>\x3C/div>\x3Cdiv class="agrid">
+        \x3Clabel>\x3Cspan class="lab">分店\x3C/span>\x3Cselect data-d="${i}" data-k="store">${opts(A.stores, d.store)}\x3C/select>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">裝置名稱\x3C/span>\x3Cinput type="text" data-d="${i}" data-k="name" value="${esc(d.name)}">\x3C/label>\x3C/div>
+        \x3Cdiv class="arow">\x3Cbutton class="btn small primary" data-dsave="${i}">儲存\x3C/button>${d.bound ? `\x3Cbutton class="btn small" data-dclear="${i}">清空綁定\x3C/button>` : ''}\x3Cbutton class="btn small danger" data-ddel="${i}">刪除\x3C/button>\x3C/div>\x3C/div>`).join('')}
+      \x3Cp class="empty">「清空綁定」：裝置換機或重新安裝時使用，下一台輸入這組裝置碼的裝置會重新綁定。\x3Cbr>「刪除」：這組裝置碼不能再用，已經登入的裝置也會失去讀取權限。\x3C/p>`;
+  } else if(tab === 'brands'){
+    if(!keepBrands || !S.brandEdit) S.brandEdit = A.brands.slice();   // 調整中的順序重畫時保留，換分頁或儲存後才重新讀
+    body = `\x3Cdiv class="card">\x3Cp class="empty" style="margin-top:0">順序就是開單時廠牌下拉選單的順序。改完按「儲存廠牌」。\x3C/p>
+      \x3Cdiv id="blist">${S.brandEdit.map((b, i) => `\x3Cdiv class="brow">\x3Cspan class="sp">${esc(b)}\x3C/span>\x3Cbutton class="btn small" data-bup="${i}" ${i ? '' : 'disabled'} aria-label="往上">↑\x3C/button>\x3Cbutton class="btn small" data-bdown="${i}" ${i < S.brandEdit.length - 1 ? '' : 'disabled'} aria-label="往下">↓\x3C/button>\x3Cbutton class="btn small danger" data-bdel="${i}" aria-label="刪除">×\x3C/button>\x3C/div>`).join('')}\x3C/div>
+      \x3Cdiv style="display:flex;gap:8px;margin-top:10px">\x3Cinput type="text" id="nb" placeholder="新廠牌名稱">\x3Cbutton class="btn small" id="nb_add">加入\x3C/button>\x3C/div>
+      \x3Cbutton class="btn primary block" id="bsave" style="margin-top:12px">儲存廠牌\x3C/button>\x3C/div>`;
+  } else {
+    body = `\x3Cdiv class="card">${A.settings.map((s, i) => `\x3Clabel class="f" for="st${i}">${esc(s.key)}${SETTING_HINTS[s.key] ? `\x3Cspan class="empty" style="font-size:12.5px">　${esc(SETTING_HINTS[s.key])}\x3C/span>` : ''}\x3C/label>\x3Cinput type="text" id="st${i}" value="${esc(s.value)}" autocomplete="off">`).join('')}
+      \x3Cbutton class="btn primary block" id="ssave" style="margin-top:14px">儲存設定\x3C/button>\x3C/div>`;
+  }
+  $app.innerHTML = topBar(true) + `\x3Ch1>管理\x3C/h1>\x3Cdiv class="choices" style="margin-bottom:12px">${ADMIN_TABS.map(([k, n]) => `\x3Cbutton class="choice" data-tab="${k}" aria-pressed="${k === tab}">${n}\x3C/button>`).join('')}\x3C/div>` + body;
+  bindTop(() => openHome());
+  $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.brandEdit = null; renderAdmin(b.dataset.tab); });
+  const val = id => document.getElementById(id).value.trim();
+  const field = (attr, i, k) => $app.querySelector(`[data-${attr}="${i}"][data-k="${k}"]`).value.trim();
+  if(tab === 'people'){
+    document.getElementById('np_add').onclick = () => adminDo('已新增人員', 'adminSavePerson', { code: val('np_code'), name: val('np_name'), role: val('np_role'), pin: val('np_pin') }, true);
+    $app.querySelectorAll('[data-psave]').forEach(b => b.onclick = () => { const i = b.dataset.psave; adminDo('已儲存', 'adminSavePerson', { code: A.people[i].code, name: field('p', i, 'name'), role: field('p', i, 'role'), pin: field('p', i, 'pin') }, false); });
+    $app.querySelectorAll('[data-pdel]').forEach(b => b.onclick = () => { const p = A.people[b.dataset.pdel]; if(confirm(`要刪除 ${p.code} ${p.name} 嗎？刪除後這個代碼就不能再用。`)) adminDo('已刪除', 'adminDeletePerson', p.code); });
+  } else if(tab === 'devices'){
+    document.getElementById('nd_gen').onclick = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); document.getElementById('nd_code').value = String(10000 + a[0] % 90000); };
+    document.getElementById('nd_add').onclick = () => adminDo('已新增裝置碼', 'adminSaveDevice', { code: val('nd_code'), store: val('nd_store'), name: val('nd_name') }, true);
+    $app.querySelectorAll('[data-dsave]').forEach(b => b.onclick = () => { const i = b.dataset.dsave; adminDo('已儲存', 'adminSaveDevice', { code: A.devices[i].code, store: field('d', i, 'store'), name: field('d', i, 'name') }, false); });
+    $app.querySelectorAll('[data-dclear]').forEach(b => b.onclick = () => { const d = A.devices[b.dataset.dclear]; if(confirm(`要清空「${d.name}」的綁定嗎？下一台輸入裝置碼 ${d.code} 的裝置會重新綁定。`)) adminDo('已清空綁定', 'adminClearBinding', d.code); });
+    $app.querySelectorAll('[data-ddel]').forEach(b => b.onclick = () => { const d = A.devices[b.dataset.ddel]; if(confirm(`要刪除「${d.name}」（裝置碼 ${d.code}）嗎？用這組碼的裝置會不能再使用系統。`)) adminDo('已刪除', 'adminDeleteDevice', d.code); });
+  } else if(tab === 'brands'){
+    const re = () => renderAdmin('brands', true);
+    const L = S.brandEdit;
+    $app.querySelectorAll('[data-bup]').forEach(b => b.onclick = () => { const i = +b.dataset.bup; [L[i - 1], L[i]] = [L[i], L[i - 1]]; re(); });
+    $app.querySelectorAll('[data-bdown]').forEach(b => b.onclick = () => { const i = +b.dataset.bdown; [L[i + 1], L[i]] = [L[i], L[i + 1]]; re(); });
+    $app.querySelectorAll('[data-bdel]').forEach(b => b.onclick = () => { L.splice(+b.dataset.bdel, 1); re(); });
+    document.getElementById('nb_add').onclick = () => { const v = val('nb'); if(v && L.indexOf(v) < 0){ L.push(v); re(); } };
+    document.getElementById('bsave').onclick = async () => { if(await adminDo('已儲存廠牌', 'adminSaveBrands', L)){ S.brandEdit = null; S.brands = S.admin.brands.slice(); renderAdmin('brands'); } };
+  } else {
+    document.getElementById('ssave').onclick = () => { const v = {}; A.settings.forEach((s, i) => { v[s.key] = val('st' + i); }); adminDo('已儲存設定', 'adminSaveSettings', v); };
+  }
 }
 
 /* ---------- 下一步：先選擇、再填寫、最後送出 ---------- */
