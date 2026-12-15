@@ -538,7 +538,7 @@ function openGallery(list, index){
   const show = () => {
     const p = list[i], fid = showOrig && p.originalFileId ? p.originalFileId : p.fileId, my = ++token;
     img.src = showOrig ? photoUrl(fid, 400) : p.thumb;   // 先放小圖，大圖載完再換
-    cap.textContent = `#${p.num}／${list.length}　${p.type}・${p.by}${p.phase ? '　' + p.phase : ''}${showOrig ? '（原圖）' : ''}`;
+    cap.textContent = `#${p.num}（${i + 1}／${list.length}）　${p.type}・${p.by}${p.phase ? '　' + p.phase : ''}${showOrig ? '（原圖）' : ''}`;
     orig.hidden = !p.edited; orig.textContent = showOrig ? '看編輯後' : '看原圖';
     o.querySelector('.prev').hidden = i === 0; o.querySelector('.next').hidden = i === list.length - 1;
     const big = new Image();
@@ -1034,7 +1034,12 @@ function renderCase(d, keepScroll){
     ${draft ? `\x3Cdiv class="actions">\x3Cbutton class="btn primary" id="finalize">送出盤點單\x3C/button>\x3C/div>` : final ? '' : nextStepHtml(c, d)}`;
   bindTop(() => { stopCase(); if(S.backTo === 'history'){ S.backTo = null; renderHistory(true); } else openHome(); });
   document.getElementById('reload').onclick = () => location.reload();
-  $app.querySelectorAll('[data-photo]').forEach(b => b.onclick = () => openGallery(d.photos, d.photos.findIndex(p => p.fileId === b.dataset.photo)));
+  // 左右滑的範圍：同一組小圖（處理紀錄裡是同一步驟，「所有照片」裡是同一類別）
+  $app.querySelectorAll('[data-photo]').forEach(b => b.onclick = () => {
+    const ids = Array.from(b.closest('.photos').querySelectorAll('[data-photo]')).map(x => x.dataset.photo);
+    const group = ids.map(id => d.photos.find(p => p.fileId === id)).filter(Boolean);
+    openGallery(group, ids.indexOf(b.dataset.photo));
+  });
   if(keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
 
   const paper = document.getElementById('paper');
