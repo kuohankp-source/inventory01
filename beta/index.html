@@ -834,9 +834,9 @@ function addRow(main){
   r.innerHTML = `\x3Cdiv class="ihead">\x3Cspan class="no">\x3C/span>\x3Clabel>\x3Cinput type="radio" name="main" ${main ? 'checked' : ''}>★ 數量有問題的\x3C/label>\x3Cspan class="sp">\x3C/span>\x3Cbutton class="x" aria-label="刪除這一項">×\x3C/button>\x3C/div>
     \x3Cdiv class="g2">\x3Clabel>\x3Cspan class="lab">商品編碼\x3C/span>\x3Cinput type="text" class="sku" inputmode="text" maxlength="8" autocapitalize="characters" autocomplete="off">\x3C/label>
       \x3Clabel>\x3Cspan class="lab">廠牌\x3C/span>\x3Cselect class="brand">${brandOptions()}\x3C/select>\x3C/label>
-      \x3Clabel>\x3Cspan class="lab">型號\x3C/span>\x3Cinput type="text" class="model" placeholder="K803" autocapitalize="characters" autocomplete="off">\x3C/label>\x3C/div>
+      \x3Clabel>\x3Cspan class="lab">型號\x3C/span>\x3Cinput type="text" class="model" autocapitalize="characters" autocomplete="off">\x3C/label>\x3C/div>
     \x3Cinput type="text" class="brand-other" placeholder="請輸入廠牌名稱" hidden style="margin-bottom:6px">
-    \x3Clabel>\x3Cspan class="lab">品名、顏色、尺寸\x3C/span>\x3Cinput type="text" class="spec" placeholder="素色消光黑 L" style="margin-bottom:6px">\x3C/label>
+    \x3Clabel>\x3Cspan class="lab">品名、顏色、尺寸\x3C/span>\x3Cinput type="text" class="spec" style="margin-bottom:6px">\x3C/label>
     \x3Cdiv class="g3">\x3Clabel>\x3Cspan class="lab">\x3Cspan class="q a">(A) 系統數量\x3C/span>\x3C/span>\x3Cinput type="number" inputmode="numeric" class="qa">\x3C/label>
       \x3Clabel>\x3Cspan class="lab">\x3Cspan class="q b">(B) 紙本數量\x3C/span>\x3C/span>\x3Cinput type="number" inputmode="numeric" class="qb">\x3C/label>
       \x3Clabel>\x3Cspan class="lab">\x3Cspan class="q c">(C) 現貨數量\x3C/span>\x3C/span>\x3Cinput type="number" inputmode="numeric" class="qc">\x3C/label>\x3C/div>`;
