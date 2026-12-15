@@ -371,7 +371,8 @@ async function uploadAll(id, code, list, asLead){
       done++; busy(`上傳照片 ${done}／${list.length}…`);
     }
   };
-  await Promise.all([worker(), worker(), worker()]);
+  // 最多 6 張同時上傳（一般 4～6 張照片一輪就傳完）
+  await Promise.all(Array.from({ length: Math.min(6, list.length) }, worker));
   if(errs.length) throw new Error(`${errs.length} 張照片上傳失敗：${errs[0]}`);
 }
 
