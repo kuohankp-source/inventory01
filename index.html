@@ -8,6 +8,8 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://firestore.googleapis.com">
+<link rel="preconnect" href="https://lh3.googleusercontent.com">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="盤點系統">
 
@@ -114,6 +116,12 @@ details.allph summary{cursor:pointer;font-weight:500;padding:4px 0}
 .busy{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;z-index:30}
 .busy div{background:var(--card);padding:16px 22px;border-radius:12px;font-weight:500}
 .leadbar{display:flex;align-items:center;gap:10px;background:var(--lead);color:#fff;border-radius:10px;padding:8px 12px;margin-bottom:12px;font-size:14.5px}
+.agrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.agrid .lab{font-size:12.5px;color:var(--muted);display:block;margin-bottom:2px}
+.ahead{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.arow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.brow{display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--line)}
+.brow .sp{flex:1;font-weight:500}
 .leadbar b{font-weight:700}.leadbar .sp{flex:1}.leadbar button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:8px;padding:5px 12px;cursor:pointer;font-weight:500}
 .next{margin-top:18px}
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px}
@@ -136,6 +144,31 @@ details.allph summary{cursor:pointer;font-weight:500;padding:4px 0}
 .err-text{color:var(--bad);font-size:14px;margin-top:8px}
 dl.info{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:15px}
 dl.info dt{color:var(--muted)} dl.info dd{margin:0}
+.skutag{display:inline-block;font-family:ui-monospace,Consolas,monospace;font-weight:700;font-size:14px;letter-spacing:.03em;background:var(--ink);color:var(--card);border-radius:6px;padding:1px 7px}
+.case .skus{margin-top:4px;display:flex;flex-wrap:wrap;gap:4px}
+.case .skus .skutag{font-size:12.5px;padding:0 6px}
+.updated{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:15;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+.editor{position:fixed;inset:0;background:#111;z-index:25;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top,0px)}
+.editor .etop{display:flex;align-items:center;gap:8px;padding:8px 10px;color:#fff}
+.editor .etop .btn:not(.primary){color:var(--ink)}
+.editor .etop .sp{flex:1;text-align:center;font-weight:500}
+.editor .estage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px}
+.editor canvas{max-width:100%;max-height:100%;touch-action:none;background:#333}
+.editor .etools{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;padding:8px 8px calc(10px + env(safe-area-inset-bottom,0px))}
+.editor .tool{background:#2a2a2a;color:#fff;border:1.5px solid #555;border-radius:10px;min-height:44px;padding:6px 12px;font-weight:500;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.editor .tool[aria-pressed="true"]{border-color:#fff;background:#444}
+.editor .tool.sw i{display:inline-block;width:16px;height:16px;border-radius:50%}
+.dtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;margin-top:8px}
+.dtile .dbtns{display:flex;gap:4px;margin-top:4px}
+.dtile .dbtns .btn{flex:1;padding:2px 4px;min-height:34px;font-size:13px}
+.ph .phase{position:absolute;right:4px;top:4px;background:#C2552F;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:1px 5px}
+.ph .phase.after{background:#1E8A5E}
+.ph .edited{position:absolute;left:4px;bottom:22px;background:rgba(0,0,0,.65);color:#fff;font-size:10.5px;border-radius:6px;padding:0 5px}
+.dtile .ph .rm{right:auto;left:4px}
+.lightbox .nav{position:fixed;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:50%;width:46px;height:46px;font-size:30px;line-height:1;cursor:pointer}
+.lightbox .nav.prev{left:8px}.lightbox .nav.next{right:8px}
+.lightbox .cap .btn{margin-left:8px;color:#fff;border-color:rgba(255,255,255,.6);background:transparent}
+.lightbox .cap{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom,0px));text-align:center;color:#fff;font-size:14px}
 </style>
 </head>
 <body>
@@ -146,18 +179,65 @@ window.onerror = function(msg, src, line){
   if(el) el.innerHTML = '\x3Ch1>盤點系統\x3C/h1>\x3Cdiv class="notice warn">畫面載入時發生錯誤：' + String(msg).replace(/\x3C/g,'&lt;') + '（第 ' + line + ' 行）。請把這段文字傳給負責系統的人。\x3C/div>';
 };
 </script>
-<script>
-// ===== 設定：部署後填入後台網址 =====
-const BACKEND_URL = 'https://script.google.com/macros/s/AKfycbzOxwYd4IyOH926YWIQYx4Oc7O6aV1EEMzMadR5I41IuxIkIuUwxX02p4Qos0Afy8Jv/exec';        // 後台網頁應用程式網址（/exec 結尾）
-// =====================================
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
+import { getAuth, signInAnonymously, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, getDocs, collection, query, where, orderBy, onSnapshot }
+  from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
+
+// ===== 設定 =====
+const TEST_BACKEND_URL = 'https://script.google.com/macros/s/AKfycbywlszTjxFUvqMZ1wzyc5dtpWl5ySrqbUYzbSArFqjjKR8hAw9lJs-dbHiiI78q-LPQpg/exec';   // 測試後台（/exec 結尾）
+const firebaseConfig = {
+  apiKey: 'AIzaSyA6vXsLC0iOxrDJfn3G9yaQAh8jUDnifsY',
+  authDomain: 'inventory01-6387.firebaseapp.com',
+  projectId: 'inventory01-6387',
+  storageBucket: 'inventory01-6387.firebasestorage.app',
+  messagingSenderId: '743943587853',
+  appId: '1:743943587853:web:a590726e1df9f87fa16d44'
+};
+// =================
+const fbApp = initializeApp(firebaseConfig);
+const auth = getAuth(fbApp);
+// 資料存一份在這台裝置上：下次打開先顯示上次的內容，再自動換成最新的
+let db;
+try { db = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch(e){ db = initializeFirestore(fbApp, {}); }
+
+// 和後台相同的流程設定（決定每個狀態能按哪些按鈕）
+const STORES = ['北屯店', '中友店', '松竹店'];
+const SCENES = ['銷售', '進貨', '查詢', '低強度盤點', '高強度盤點'];
+const PHOTO_TYPES = ['紙本頁面', '周邊資料', '結帳留證', '現貨', '補拍', '複點', '盤點長說明'];
+const HUB = '待盤點長處理';
+const LEAD_STATES = [HUB, '待盤點長比對', '待盤點長結案'];
+const OPEN_STATES = LEAD_STATES.concat(['待門市補拍', '待老闆修正', '待門市調整', '待門市複點']);
+const ACTIONS = {
+  requestPhotos: { label: '退回門市補拍', role: '盤點長', from: LEAD_STATES, fields: [{ key: '補拍要求', label: '請補拍什麼（哪一頁、哪個型號）', required: true, multiline: true }] },
+  sendOwner: { label: '送老闆修正', role: '盤點長', from: LEAD_STATES, fields: [{ key: '出錯紀錄', label: '出錯紀錄：日期、分店、單號、應改數字、關聯商品', required: true, multiline: true }] },
+  noCause: { label: '請門市調整（查無原因）', role: '盤點長', from: LEAD_STATES, fields: [{ key: '原因', label: '查無原因的說明', required: true, multiline: true }, { key: '調整指示', label: '請門市用「盤點」類別調整哪些品項、數量', required: true, multiline: true }] },
+  sendRecount: { label: '發送門市複點', role: '盤點長', from: LEAD_STATES, fields: [{ key: '複點重點', label: '請門市特別注意的地方（選填）', multiline: true }] },
+  close: { label: '結案', role: '盤點長', from: LEAD_STATES, requires: '複點一致', fields: [{ key: '結案原因', label: '結案說明（選填）', multiline: true }] },
+  resendPhotos: { label: '重發補拍通知', role: '盤點長', from: ['待門市補拍'], fields: [] },
+  withdrawPhotos: { label: '撤回補拍要求', role: '盤點長', from: ['待門市補拍'], fields: [] },
+  cancel: { label: '撤銷案件（不需處理）', role: '盤點長', from: OPEN_STATES, fields: [{ key: '撤銷原因', label: '撤銷原因', required: true, multiline: true }] },
+  submitPhotos: { label: '補拍完成', role: '門市', from: ['待門市補拍'], fields: [{ key: '說明', label: '說明（選填）', multiline: true }] },
+  adjusted: { label: '已用盤點類別調整', role: '門市', from: ['待門市調整'], fields: [{ key: '說明', label: '說明（選填）', multiline: true }] },
+  recountOk: { label: '複點一致', role: '門市', from: ['待門市複點'], fields: [{ key: '說明', label: '說明（選填）', multiline: true }] },
+  recountBad: { label: '複點仍不一致', role: '門市', from: ['待門市複點'], fields: [{ key: '複點結果', label: '複點到的數量與差異', required: true, multiline: true }] },
+  ownerFixed: { label: '已修正', role: '老闆', from: ['待老闆修正'], fields: [{ key: '修正說明', label: '修正了哪些紀錄', required: true, multiline: true }] },
+  ownerNotFound: { label: '查不到，退回盤點長', role: '老闆', from: ['待老闆修正'], fields: [{ key: '已查過的紀錄', label: '已經查過哪些紀錄', required: true, multiline: true }] }
+};
+function fieldsOf(a){
+  const f = a.fields.slice();
+  if(!f.some(x => x.key === '說明' || x.key === '備註')) f.push({ key: '備註', label: '備註（選填，會一起傳給下一位）', multiline: true });
+  return f;
+}
+function actionsFor(c){
+  return Object.keys(ACTIONS).filter(k => ACTIONS[k].from.indexOf(c.status) >= 0 && (!ACTIONS[k].requires || c.progress === ACTIONS[k].requires))
+    .map(k => ({ key: k, label: ACTIONS[k].label, role: ACTIONS[k].role, fields: fieldsOf(ACTIONS[k]), danger: k === 'cancel' }));
+}
+
 const DEEP_CASE = (new URLSearchParams(location.search).get('case') || '').replace(/[^A-Za-z0-9\-]/g, '');
-const S = { home: null, draft: null, lead: null, view: null };
-// 盤點長／老闆登入：只存在這次開啟的 App 裡；30 分鐘沒有操作就自動登出
-const LEAD_IDLE_MS = 30 * 60 * 1000;
-let lastActive = Date.now();
-try { const l = JSON.parse(sessionStorage.getItem('inv_lead') || 'null'); if(l) S.lead = l; } catch(e){}
-['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { lastActive = Date.now(); }, { passive: true }));
-setInterval(() => { if(S.lead && Date.now() - lastActive > LEAD_IDLE_MS){ leadLogout(true); } }, 30000);
+const S = { home: null, draft: null, lead: null, view: null, account: null, brands: [] };
 const $app = document.getElementById('app');
 
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -165,12 +245,32 @@ function pad(n){ return String(n).padStart(2, '0'); }
 function when(iso){ if(!iso) return ''; const d = new Date(iso); return `${d.getMonth()+1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
 function day(iso){ if(!iso) return ''; const d = new Date(iso); return `${d.getMonth()+1}/${d.getDate()}`; }
 function signed(n){ n = Number(n) || 0; return n > 0 ? '+' + n : String(n); }
+function iso(v){ return v && typeof v.toDate === 'function' ? v.toDate().toISOString() : (v ? String(v) : ''); }
+
+/* ---------- Firestore 資料 → 畫面用的格式 ---------- */
+function caseView(id, x){
+  const dl = x.deadline && x.deadline.toDate ? x.deadline.toDate() : null;
+  return {
+    id: x.id || id, created: iso(x.created), store: x.store || '', finder: x.finderName || x.finder || '', scene: x.scene || '',
+    model: String(x.model || ''), diff: Number(x.diff) || 0, status: x.status || '', stage: x.stage || '', deadline: dl ? dl.toISOString() : '',
+    overdue: !!(dl && dl < new Date()), paperDone: iso(x.paperDone), closeType: x.closeType || '', closeReason: x.closeReason || '',
+    closedAt: iso(x.closedAt), resend: Number(x.resend) || 0, note: x.note || '', progress: x.progress || '',
+    skus: x.skus || [], items: x.items || []
+  };
+}
+// Drive 照片：lh3 為主，載入失敗自動改用 thumbnail 網址
+function photoUrl(fileId, w){ return `https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w${w}`; }
+function photoUrl2(fileId, w){ return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w${w}`; }
+window.photoFallback = function(img){
+  if(img.dataset.fb) return;
+  img.dataset.fb = '1'; img.src = photoUrl2(img.dataset.fid, img.dataset.w);
+};
 
 /* ---------- 裝置碼 ---------- */
-// 每間店一組裝置碼；店內裝置第一次使用時輸入，之後記在這台裝置上
-let deviceCode = null, waiters = [], loginEl = null, lastAuthError = '';
+// 流程：Firebase 匿名登入 → 這個登入身分已經驗證過裝置碼就直接讀資料；
+// 沒驗證過就把裝置碼交給測試後台確認，通過後這台裝置才能讀 Firestore
+let deviceCode = null, loginEl = null;
 try { deviceCode = localStorage.getItem('inv_device'); } catch(e){}
-// 這台裝置的隨機識別碼：第一次產生後一直保留，用來綁定裝置碼
 let deviceId = null;
 try { deviceId = localStorage.getItem('inv_device_id'); } catch(e){}
 if(!deviceId){
@@ -178,72 +278,103 @@ if(!deviceId){
   deviceId = 'd-' + Array.from(a, b => b.toString(16).padStart(2, '0')).join('');
   try { localStorage.setItem('inv_device_id', deviceId); } catch(e){}
 }
-async function post(code, fn, args){
-  if(BACKEND_URL.indexOf('PASTE_') === 0) throw new Error('index.html 還沒填入後台網址（BACKEND_URL），請通知負責人');
+async function post(body){
   const ctrl = new AbortController(); const timer = setTimeout(() => ctrl.abort(), 60000);
   let res;
   try {
-    res = await fetch(BACKEND_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ deviceCode: code, deviceId, fn, args }), signal: ctrl.signal });
+    const idToken = await auth.currentUser.getIdToken();
+    res = await fetch(TEST_BACKEND_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ idToken, deviceId }, body)), signal: ctrl.signal });
   } catch(e){
-    throw new Error(e.name === 'AbortError' ? '後台超過 60 秒沒有回應，請稍後再試' : '連不到後台，請確認網路，或 BACKEND_URL 是否正確');
+    throw new Error(e.name === 'AbortError' ? '後台超過 60 秒沒有回應，請稍後再試' : '連不到後台，請確認網路');
   } finally { clearTimeout(timer); }
   const text = await res.text();
   try { return JSON.parse(text); }
-  catch(e){
-    const brief = text.replace(/\x3C[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
-    throw new Error('後台回傳的不是資料（狀態碼 ' + res.status + '）：' + brief);
+  catch(e){ throw new Error('後台回傳的不是資料（狀態碼 ' + res.status + '）：' + text.replace(/\x3C[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80)); }
+}
+function waitUser(){
+  return new Promise((resolve, reject) => {
+    const off = onAuthStateChanged(auth, u => { if(u){ off(); resolve(u); } });
+    signInAnonymously(auth).catch(e => { off(); reject(new Error('無法連線到資料庫，請確認網路（' + (e.code || e.message) + '）')); });
+  });
+}
+async function deviceLogin(code){
+  const out = await post({ fn: 'deviceLogin', deviceCode: code });
+  if(!out.ok) throw new Error(out.error || '裝置碼不正確');
+  deviceCode = code; try { localStorage.setItem('inv_device', code); } catch(e){}
+  return out.data;
+}
+// 取得這台裝置的分店資訊；需要時才請使用者輸入裝置碼
+async function ensureAccount(){
+  if(S.account) return S.account;
+  const u = auth.currentUser || await waitUser();
+  let snap = await getDoc(doc(db, 'deviceSessions', u.uid)).catch(() => null);
+  if(!(snap && snap.exists()) && deviceCode){
+    busy('確認裝置碼…');
+    try { await deviceLogin(deviceCode); snap = await getDoc(doc(db, 'deviceSessions', u.uid)); }
+    catch(e){ busy(); deviceCode = null; try { localStorage.removeItem('inv_device'); } catch(x){} await askDevice(e.message); snap = await getDoc(doc(db, 'deviceSessions', u.uid)); }
+    busy();
+  } else if(!(snap && snap.exists())){
+    await askDevice('');
+    snap = await getDoc(doc(db, 'deviceSessions', u.uid));
   }
+  const s = snap.data();
+  S.account = { store: s.store || '', device: s.device || '' };
+  return S.account;
 }
-function showLogin(msg){
-  if(loginEl) return;
-  loginEl = document.createElement('div'); loginEl.className = 'login';
-  loginEl.innerHTML = `\x3Cdiv class="box">\x3Ch1>盤點系統\x3C/h1>\x3Cp>請輸入本店的裝置碼。\x3Cbr>這台裝置之後會記住，不用再輸入。\x3C/p>
-    \x3Cinput type="password" id="dcode" autocomplete="off" aria-label="裝置碼">
-    \x3Cdiv class="err-text" id="derr">${esc(msg || '')}\x3C/div>
-    \x3Cbutton class="btn primary block" id="dgo" style="margin-top:12px">確定\x3C/button>\x3C/div>`;
-  document.body.appendChild(loginEl);
-  const input = document.getElementById('dcode'), err = document.getElementById('derr'), go = document.getElementById('dgo');
-  const submit = async () => {
-    const code = input.value.trim();
-    if(!code){ err.textContent = '請輸入裝置碼'; return; }
-    go.disabled = true; err.textContent = '確認中…';
-    try {
-      const out = await post(code, 'getHome', []);
-      if(!out.ok){ err.textContent = out.error || '裝置碼不正確'; go.disabled = false; return; }
-      deviceCode = code; try { localStorage.setItem('inv_device', code); } catch(e){}
-      loginEl.remove(); loginEl = null;
-      const ws = waiters; waiters = []; ws.forEach(r => r(code));
-    } catch(e){ err.textContent = e.message; go.disabled = false; }
-  };
-  go.onclick = submit;
-  input.onkeydown = e => { if(e.key === 'Enter') submit(); };
-  input.focus();
-}
-function ensureDevice(msg){
-  if(deviceCode) return Promise.resolve(deviceCode);
-  return new Promise(resolve => { waiters.push(resolve); showLogin(msg); });
+function askDevice(msg){
+  return new Promise(resolve => {
+    if(loginEl) loginEl.remove();
+    loginEl = document.createElement('div'); loginEl.className = 'login';
+    loginEl.innerHTML = `\x3Cdiv class="box">\x3Ch1>盤點系統\x3C/h1>\x3Cp>請輸入本店的裝置碼。\x3Cbr>這台裝置之後會記住，不用再輸入。\x3C/p>
+      \x3Cinput type="password" id="dcode" autocomplete="off" aria-label="裝置碼">
+      \x3Cdiv class="err-text" id="derr">${esc(msg || '')}\x3C/div>
+      \x3Cbutton class="btn primary block" id="dgo" style="margin-top:12px">確定\x3C/button>\x3C/div>`;
+    document.body.appendChild(loginEl);
+    const input = document.getElementById('dcode'), err = document.getElementById('derr'), go = document.getElementById('dgo');
+    const submit = async () => {
+      const code = input.value.trim();
+      if(!code){ err.textContent = '請輸入裝置碼'; return; }
+      go.disabled = true; err.textContent = '確認中…';
+      try { await deviceLogin(code); loginEl.remove(); loginEl = null; resolve(); }
+      catch(e){ err.textContent = e.message; go.disabled = false; }
+    };
+    go.onclick = submit;
+    input.onkeydown = e => { if(e.key === 'Enter') submit(); };
+    input.focus();
+  });
 }
 function resetDevice(){
   deviceCode = null; try { localStorage.removeItem('inv_device'); } catch(e){}
-  S.home = null; ensureDevice().then(() => openHome());
+  location.reload();
 }
 
-/* ---------- 呼叫後台 ---------- */
+/* ---------- 呼叫後台（寫入、登入、歷史查詢） ---------- */
 async function call(fn, ...args){
   for(let attempt = 0; attempt < 2; attempt++){
-    if(!deviceCode){
-      const hadBusy = busyEl ? busyEl.firstChild.textContent : '';
-      busy(); await ensureDevice(attempt ? (lastAuthError || '裝置碼已失效，請向負責人取得新的裝置碼') : '');
-      if(hadBusy) busy(hadBusy);
-    }
-    const out = await post(deviceCode, fn, args);
+    const out = await post({ fn, args });
     if(out.ok) return out.data;
     if(out.session){ clearLead(); refreshView(); throw new Error(out.error || '盤點長登入已逾時，請重新登入'); }
-    if(out.auth && attempt === 0){ lastAuthError = out.error; deviceCode = null; try { localStorage.removeItem('inv_device'); } catch(e){} continue; }
+    if(out.auth && attempt === 0){ S.account = null; await ensureAccount(); continue; }
     throw new Error(out.error || '發生錯誤');
   }
 }
+// 照片同時上傳 3 張；編號由後台依存檔順序給
+async function uploadAll(id, code, list, asLead){
+  let next = 0, done = 0; const errs = [];
+  busy(`上傳照片 0／${list.length}…`);
+  const worker = async () => {
+    while(next < list.length){
+      const p = list[next++];
+      try { await call('uploadPhoto', id, code, p.type, p.full, asLead, p.original || '', p.phase || ''); } catch(e){ errs.push(e.message); }
+      done++; busy(`上傳照片 ${done}／${list.length}…`);
+    }
+  };
+  // 最多 6 張同時上傳（一般 4～6 張照片一輪就傳完）
+  await Promise.all(Array.from({ length: Math.min(6, list.length) }, worker));
+  if(errs.length) throw new Error(`${errs.length} 張照片上傳失敗：${errs[0]}`);
+}
+
 let busyEl = null;
 function busy(text){
   if(!text){ if(busyEl){ busyEl.remove(); busyEl = null; } return; }
@@ -268,24 +399,189 @@ function makeImages(file){
     img.src = url;
   });
 }
-function lightbox(src){
+/* ---------- 照片編輯：畫筆、框選（畫方框標示）、轉向；畫過的會另外保留原圖 ---------- */
+// 照片草稿：{ type, src（剛選的照片）, full, thumb, original（畫過才有）, phase（BEFORE／AFTER）, edit（{rot, shapes}，可以再回來改） }
+function newDraftPhoto(type, im){ return { type, src: im.full, full: im.full, thumb: im.thumb, original: '', phase: '', edit: null }; }
+const PEN_COLORS = [['#E53935', '紅'], ['#FFD400', '黃']];
+function loadImg(src){ return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('無法讀取這張照片')); i.src = src; }); }
+// 依轉向次數（每次順時針 90 度）設定畫布方向；圖形都記在「原始照片」的座標上
+function applyRot(ctx, r, W, H){
+  if(r === 1){ ctx.translate(H, 0); ctx.rotate(Math.PI / 2); }
+  else if(r === 2){ ctx.translate(W, H); ctx.rotate(Math.PI); }
+  else if(r === 3){ ctx.translate(0, W); ctx.rotate(-Math.PI / 2); }
+}
+function toOrig(cx, cy, r, W, H){
+  if(r === 1) return [cy, H - cx];
+  if(r === 2) return [W - cx, H - cy];
+  if(r === 3) return [W - cy, cx];
+  return [cx, cy];
+}
+function drawShapes(ctx, shapes){
+  shapes.forEach(s => {
+    ctx.strokeStyle = s.c; ctx.lineWidth = s.w; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    if(s.t === 'box'){ ctx.rect(Math.min(s.x0, s.x1), Math.min(s.y0, s.y1), Math.abs(s.x1 - s.x0), Math.abs(s.y1 - s.y0)); }
+    else { ctx.moveTo(s.pts[0], s.pts[1]); for(let i = 2; i < s.pts.length; i += 2) ctx.lineTo(s.pts[i], s.pts[i + 1]); if(s.pts.length === 2) ctx.lineTo(s.pts[0] + 0.1, s.pts[1]); }
+    ctx.stroke();
+  });
+}
+function renderEdit(cv, img, rot, shapes){
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const w = rot % 2 ? H : W, h = rot % 2 ? W : H;
+  if(cv.width !== w || cv.height !== h){ cv.width = w; cv.height = h; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, w, h);
+  ctx.save(); applyRot(ctx, rot, W, H); ctx.drawImage(img, 0, 0); if(shapes) drawShapes(ctx, shapes); ctx.restore();
+}
+async function editPhoto(p){
+  const img = await loadImg(p.src);
+  const W = img.naturalWidth, H = img.naturalHeight, lw = Math.max(4, Math.round(Math.max(W, H) * 0.008));
+  const st = { rot: p.edit ? p.edit.rot : 0, shapes: p.edit ? p.edit.shapes.map(s => Object.assign({}, s, s.pts ? { pts: s.pts.slice() } : {})) : [], tool: 'pen', color: PEN_COLORS[0][0] };
+  return new Promise(resolve => {
+    const o = document.createElement('div'); o.className = 'editor';
+    o.innerHTML = `\x3Cdiv class="etop">\x3Cbutton class="btn small" id="ecancel">取消\x3C/button>\x3Cspan class="sp">編輯照片\x3C/span>\x3Cbutton class="btn small primary" id="edone">完成\x3C/button>\x3C/div>
+      \x3Cdiv class="estage">\x3Ccanvas id="ecv">\x3C/canvas>\x3C/div>
+      \x3Cdiv class="etools">
+        \x3Cbutton class="tool" data-tool="pen" aria-pressed="true">✎ 畫筆\x3C/button>\x3Cbutton class="tool" data-tool="box" aria-pressed="false">▭ 框選\x3C/button>
+        ${PEN_COLORS.map(([c, n], i) => `\x3Cbutton class="tool sw" data-color="${c}" aria-pressed="${i ? 'false' : 'true'}" aria-label="${n}色">\x3Ci style="background:${c}">\x3C/i>${n}\x3C/button>`).join('')}
+        \x3Cbutton class="tool" id="erot">⟳ 轉向\x3C/button>\x3Cbutton class="tool" id="eundo">↶ 復原\x3C/button>\x3Cbutton class="tool" id="eclear">清除\x3C/button>
+      \x3C/div>`;
+    document.body.appendChild(o);
+    const cv = o.querySelector('#ecv');
+    let raf = 0;
+    const draw = () => { raf = 0; renderEdit(cv, img, st.rot, st.shapes); };
+    const redraw = () => { if(!raf) raf = requestAnimationFrame(draw); };
+    draw();
+    const pick = (sel, attr, set) => o.querySelectorAll(sel).forEach(b => b.onclick = () => { o.querySelectorAll(sel).forEach(x => x.setAttribute('aria-pressed', x === b ? 'true' : 'false')); set(b.dataset[attr]); });
+    pick('[data-tool]', 'tool', v => st.tool = v);
+    pick('[data-color]', 'color', v => st.color = v);
+    o.querySelector('#erot').onclick = () => { st.rot = (st.rot + 1) % 4; draw(); };
+    o.querySelector('#eundo').onclick = () => { st.shapes.pop(); draw(); };
+    o.querySelector('#eclear').onclick = () => { if(st.shapes.length && confirm('要清除這張照片上畫的所有線條和方框嗎？')){ st.shapes = []; draw(); } };
+    // 手指（或滑鼠）在畫布上畫
+    let cur = null;
+    const pos = e => {
+      const r = cv.getBoundingClientRect();
+      const cx = (e.clientX - r.left) * cv.width / r.width, cy = (e.clientY - r.top) * cv.height / r.height;
+      return toOrig(cx, cy, st.rot, W, H);
+    };
+    cv.addEventListener('pointerdown', e => {
+      if(cur || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      try { cv.setPointerCapture(e.pointerId); } catch(x){}
+      const [x, y] = pos(e);
+      cur = { id: e.pointerId, s: st.tool === 'box' ? { t: 'box', c: st.color, w: lw, x0: x, y0: y, x1: x, y1: y } : { t: 'pen', c: st.color, w: lw, pts: [x, y] } };
+      st.shapes.push(cur.s); redraw(); e.preventDefault();
+    });
+    cv.addEventListener('pointermove', e => {
+      if(!cur || e.pointerId !== cur.id) return;
+      const [x, y] = pos(e);
+      if(cur.s.t === 'box'){ cur.s.x1 = x; cur.s.y1 = y; } else cur.s.pts.push(x, y);
+      redraw(); e.preventDefault();
+    });
+    const end = e => {
+      if(!cur || e.pointerId !== cur.id) return;
+      const s = cur.s; cur = null;
+      if(s.t === 'box' && Math.abs(s.x1 - s.x0) < lw * 2 && Math.abs(s.y1 - s.y0) < lw * 2) st.shapes.pop();   // 太小的方框當成誤觸
+      redraw();
+    };
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
+    const close = v => { o.remove(); resolve(v); };
+    o.querySelector('#ecancel').onclick = () => close(null);
+    o.querySelector('#edone').onclick = () => {
+      if(!st.rot && !st.shapes.length){ close(Object.assign(p, { full: p.src, thumb: shrink(img, 320, 0.7), original: '', edit: null })); return; }
+      renderEdit(cv, img, st.rot, st.shapes);
+      const full = cv.toDataURL('image/jpeg', 0.85), thumb = shrink(cv, 320, 0.7);
+      let original = '';
+      if(st.shapes.length){ renderEdit(cv, img, st.rot, null); original = cv.toDataURL('image/jpeg', 0.85); }   // 畫過才另外存原圖（轉好方向、沒有畫線）
+      close(Object.assign(p, { full, thumb, original, edit: { rot: st.rot, shapes: st.shapes } }));
+    };
+  });
+}
+// 待上傳照片的小圖：可以移除、編輯、標記 BEFORE／AFTER
+const PHASE_NEXT = { '': 'BEFORE', 'BEFORE': 'AFTER', 'AFTER': '' };
+function draftTiles(list, box, onChange){
+  box.innerHTML = list.map((p, i) => `\x3Cdiv class="dtile">\x3Cdiv class="ph">\x3Cimg src="${p.thumb}" alt="">${p.phase ? `\x3Cspan class="phase ${p.phase === 'AFTER' ? 'after' : ''}">${p.phase}\x3C/span>` : ''}${p.edit ? '\x3Cspan class="edited">已編輯\x3C/span>' : ''}\x3Cbutton class="rm" data-rm="${i}" aria-label="移除這張">×\x3C/button>\x3C/div>
+    \x3Cdiv class="dbtns">\x3Cbutton class="btn small" data-edit="${i}">編輯\x3C/button>\x3Cbutton class="btn small" data-phase="${i}" aria-label="標記 BEFORE 或 AFTER">${p.phase || '標記'}\x3C/button>\x3C/div>\x3C/div>`).join('');
+  box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { list.splice(Number(b.dataset.rm), 1); onChange(); });
+  box.querySelectorAll('[data-phase]').forEach(b => b.onclick = () => { const p = list[Number(b.dataset.phase)]; p.phase = PHASE_NEXT[p.phase || '']; onChange(); });
+  box.querySelectorAll('[data-edit]').forEach(b => b.onclick = async () => {
+    try { await editPhoto(list[Number(b.dataset.edit)]); } catch(e){ toast(e.message, true); }
+    onChange();
+  });
+}
+// 案件頁加照片：選好之後先預覽，可以編輯、標記，再一起上傳
+function uploadSheet(c, type, list){
+  const o = document.createElement('div'); o.className = 'overlay';
+  o.innerHTML = `\x3Cdiv class="sheet" role="dialog" aria-label="上傳照片">\x3Ch2>上傳「${esc(type)}」照片\x3C/h2>
+    \x3Cp class="empty" style="margin-top:-4px">需要的話可以先編輯（畫筆、框選、轉向）或標記 BEFORE／AFTER，不需要就直接上傳。\x3C/p>
+    \x3Cdiv class="dtiles" id="utiles">\x3C/div>
+    ${S.lead ? '' : `\x3Clabel class="f" for="ucode">你的人員代碼\x3C/label>\x3Cinput type="text" id="ucode" autocomplete="off" autocapitalize="characters" style="max-width:200px">`}
+    \x3Cdiv class="err-text" id="uerr">\x3C/div>
+    \x3Cdiv class="row2">\x3Cbutton class="btn" id="ucancel">取消\x3C/button>\x3Cbutton class="btn primary" id="uok">上傳\x3C/button>\x3C/div>\x3C/div>`;
+  document.body.appendChild(o);
+  const box = o.querySelector('#utiles'), ok = o.querySelector('#uok');
+  const paint = () => { draftTiles(list, box, paint); ok.textContent = `上傳 ${list.length} 張`; ok.disabled = !list.length; };
+  paint();
+  o.querySelector('#ucancel').onclick = () => o.remove();
+  ok.onclick = async () => {
+    const code = S.lead ? '' : o.querySelector('#ucode').value.trim();
+    if(!S.lead && !code){ o.querySelector('#uerr').textContent = '請輸入你的人員代碼'; return; }
+    try { await uploadAll(c.id, code, list, !!S.lead); busy(); o.remove(); toast('照片已上傳'); }
+    catch(e){ busy(); o.querySelector('#uerr').textContent = e.message; }
+  };
+}
+
+/* ---------- 大圖：左右滑看上一張、下一張；編輯過的可以切換看原圖 ---------- */
+function openGallery(list, index){
+  if(!list.length) return;
+  let i = Math.max(0, Math.min(index, list.length - 1)), showOrig = false, swipedAt = 0;
   const o = document.createElement('div'); o.className = 'overlay lightbox';
-  o.innerHTML = `\x3Cimg src="${esc(src)}" alt="照片放大">`; o.onclick = () => o.remove(); document.body.appendChild(o);
+  o.innerHTML = `\x3Cimg alt="照片放大">\x3Cbutton class="nav prev" aria-label="上一張">‹\x3C/button>\x3Cbutton class="nav next" aria-label="下一張">›\x3C/button>
+    \x3Cdiv class="cap">\x3Cspan id="gcap">\x3C/span> \x3Cbutton class="btn small" id="gorig" hidden>看原圖\x3C/button>\x3C/div>`;
+  document.body.appendChild(o);
+  const img = o.querySelector('img'), cap = o.querySelector('#gcap'), orig = o.querySelector('#gorig');
+  let token = 0;
+  const show = () => {
+    const p = list[i], fid = showOrig && p.originalFileId ? p.originalFileId : p.fileId, my = ++token;
+    img.src = showOrig ? photoUrl(fid, 400) : p.thumb;   // 先放小圖，大圖載完再換
+    cap.textContent = `#${p.num}（${i + 1}／${list.length}）　${p.type}・${p.by}${p.phase ? '　' + p.phase : ''}${showOrig ? '（原圖）' : ''}`;
+    orig.hidden = !p.edited; orig.textContent = showOrig ? '看編輯後' : '看原圖';
+    o.querySelector('.prev').hidden = i === 0; o.querySelector('.next').hidden = i === list.length - 1;
+    const big = new Image();
+    big.onload = () => { if(my === token) img.src = big.src; };
+    big.onerror = () => { if(!big.dataset.fb){ big.dataset.fb = '1'; big.src = photoUrl2(fid, 1600); } };
+    big.src = photoUrl(fid, 1600);
+  };
+  const go = d => { const n = i + d; if(n < 0 || n >= list.length) return; i = n; showOrig = false; show(); };
+  o.querySelector('.prev').onclick = e => { e.stopPropagation(); go(-1); };
+  o.querySelector('.next').onclick = e => { e.stopPropagation(); go(1); };
+  orig.onclick = e => { e.stopPropagation(); showOrig = !showOrig; show(); };
+  const close = () => { o.remove(); document.removeEventListener('keydown', key); };
+  o.onclick = () => { if(Date.now() - swipedAt > 400) close(); };
+  const key = e => { if(e.key === 'ArrowLeft') go(-1); else if(e.key === 'ArrowRight') go(1); else if(e.key === 'Escape') close(); };
+  document.addEventListener('keydown', key);
+  // 單指左右滑換張；兩指放大時不換張
+  let sx = 0, sy = 0, multi = false;
+  o.addEventListener('touchstart', e => { multi = e.touches.length > 1; sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+  o.addEventListener('touchmove', e => { if(e.touches.length > 1) multi = true; }, { passive: true });
+  o.addEventListener('touchend', e => {
+    if(multi || e.touches.length) return;
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    const zoomed = window.visualViewport && window.visualViewport.scale > 1.05;
+    if(!zoomed && Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5){ swipedAt = Date.now(); go(dx < 0 ? 1 : -1); }
+  });
+  show();
 }
-async function openPhoto(id, thumb){
-  lightbox(thumb);
-  try { const full = await call('getPhoto', id); const img = document.querySelector('.lightbox img'); if(img) img.src = full; }
-  catch(e){ toast(e.message, true); }
-}
+
 function fatal(msg){
   $app.innerHTML = `\x3Ch1>盤點系統\x3C/h1>\x3Cdiv class="notice warn">${esc(msg)}\x3C/div>\x3Cbutton class="btn" id="retry">重新載入\x3C/button>`;
   document.getElementById('retry').onclick = openHome;
 }
 function topBar(back){
-  const a = S.home && S.home.account;
+  const a = S.account;
   const who = a ? (a.device || (a.store === '全部' ? '管理帳號' : a.store)) : '';
   const bar = `\x3Cdiv class="bar">${back ? '\x3Cbutton class="btn small" id="back">← 返回\x3C/button>' : ''}\x3Cspan class="sp">\x3C/span>\x3Cspan>\x3Cb>${esc(who)}\x3C/b>\x3C/span>${S.lead ? '' : '\x3Cbutton class="link" id="leadin">盤點長／老闆登入\x3C/button>'}${back ? '' : '\x3Cbutton class="link" id="signout">重設裝置碼\x3C/button>'}\x3C/div>`;
-  const lb = S.lead ? `\x3Cdiv class="leadbar">\x3Cspan>${esc(S.lead.role)}模式：\x3Cb>${esc(S.lead.name)}\x3C/b>\x3C/span>\x3Cspan class="sp">\x3C/span>\x3Cbutton id="leadout">登出\x3C/button>\x3C/div>` : '';
+  const lb = S.lead ? `\x3Cdiv class="leadbar">\x3Cspan>${esc(S.lead.role)}模式：\x3Cb>${esc(S.lead.name)}\x3C/b>\x3C/span>\x3Cspan class="sp">\x3C/span>${S.lead.role === '老闆' ? '\x3Cbutton id="admin">管理\x3C/button>' : ''}\x3Cbutton id="leadout">登出\x3C/button>\x3C/div>` : '';
   return bar + lb;
 }
 function bindTop(back){
@@ -293,13 +589,22 @@ function bindTop(back){
   const so = document.getElementById('signout'); if(so) so.onclick = () => { if(confirm('要清除這台裝置的裝置碼嗎？清除後需要重新輸入。')) resetDevice(); };
   const li = document.getElementById('leadin'); if(li) li.onclick = leadLogin;
   const lo = document.getElementById('leadout'); if(lo) lo.onclick = () => leadLogout(false);
+  const ad = document.getElementById('admin'); if(ad) ad.onclick = () => openAdmin('people');
 }
 function refreshView(){
-  if(S.view && S.view.type === 'case') openCase(S.view.id);
+  if(S.view && S.view.type === 'case') openCase(S.view.id, true);
   else if(S.view && S.view.type === 'history') renderHistory(false);
+  else if(S.view && S.view.type === 'admin'){ if(isOwner()) renderAdmin(S.view.tab); else openHome(); }
   else if(S.home) renderHome();
 }
 function clearLead(){ S.lead = null; try { sessionStorage.removeItem('inv_lead'); } catch(e){} }
+// 盤點長／老闆登入要到下一階段（寫入功能）才接上
+// 盤點長／老闆登入：只存在這次開啟的 App 裡；30 分鐘沒有操作就自動登出（後台也會同時失效）
+const LEAD_IDLE_MS = 30 * 60 * 1000;
+let lastActive = Date.now();
+try { const l = JSON.parse(sessionStorage.getItem('inv_lead') || 'null'); if(l) S.lead = l; } catch(e){}
+['click', 'keydown', 'touchstart'].forEach(ev => document.addEventListener(ev, () => { lastActive = Date.now(); }, { passive: true }));
+setInterval(() => { if(S.lead && Date.now() - lastActive > LEAD_IDLE_MS){ leadLogout(true); } }, 30000);
 function leadLogin(){
   const o = document.createElement('div'); o.className = 'overlay';
   o.innerHTML = `\x3Cdiv class="sheet" role="dialog" aria-label="盤點長／老闆登入">\x3Ch2>盤點長／老闆登入\x3C/h2>
@@ -318,15 +623,15 @@ function leadLogin(){
     busy('登入中…');
     try {
       const r = await call('leadLogin', code, pin);
-      S.lead = { token: r.token, name: r.name, role: r.role }; lastActive = Date.now();
+      S.lead = { name: r.name, role: r.role }; lastActive = Date.now();
       try { sessionStorage.setItem('inv_lead', JSON.stringify(S.lead)); } catch(e){}
       busy(); o.remove(); toast(`已進入${r.role}模式`); refreshView();
     } catch(e){ busy(); document.getElementById('lerr').textContent = e.message; }
   };
 }
-async function leadLogout(auto){
-  const t = S.lead && S.lead.token; clearLead();
-  if(t) post(deviceCode, 'leadLogout', [t]).catch(() => {});
+function leadLogout(auto){
+  const had = !!S.lead; clearLead();
+  if(had) call('leadLogout').catch(() => {});
   toast(auto ? '閒置超過 30 分鐘，已自動登出盤點長模式' : '已登出');
   refreshView();
 }
@@ -372,14 +677,61 @@ function ask(opt){
 function caseCard(c){
   const dl = c.deadline ? `\x3Cspan class="${c.overdue ? 'late' : 'm'}">期限 ${day(c.deadline)}${c.overdue ? '（逾期）' : ''}\x3C/span>` : '';
   return `\x3Cbutton class="card case ${esc(c.stage)}" data-case="${esc(c.id)}">\x3Cdiv class="t">\x3Cspan class="id">${esc(c.id)}\x3C/span>\x3Cspan class="chip ${esc(c.stage)}">${esc(c.status)}\x3C/span>${c.stage === '盤點長' && c.progress ? `\x3Cspan class="progress">${esc(c.progress)}\x3C/span>` : ''}${dl}\x3C/div>
-    \x3Cdiv class="m">${esc(c.store)}｜型號 ${esc(c.model)}｜現貨−系統 ${signed(c.diff)}｜${esc(c.scene)}・${esc(c.finder)}\x3C/div>${c.closedAt ? `\x3Cdiv class="closed-info">開單 ${day(c.created)}・${esc(c.status)} ${day(c.closedAt)}${c.closeType && c.closeType !== '撤銷' ? '・' + esc(c.closeType) : ''}\x3C/div>` : ''}\x3C/button>`;
+    \x3Cdiv class="m">${esc(c.store)}｜型號 ${esc(c.model)}｜現貨−系統 ${signed(c.diff)}｜${esc(c.scene)}・${esc(c.finder)}\x3C/div>${c.closedAt ? `\x3Cdiv class="closed-info">開單 ${day(c.created)}・${esc(c.status)} ${day(c.closedAt)}${c.closeType && c.closeType !== '撤銷' ? '・' + esc(c.closeType) : ''}\x3C/div>` : ''}${(c.skus || []).length ? `\x3Cdiv class="skus">${c.skus.map(k => `\x3Cspan class="skutag">${esc(k)}\x3C/span>`).join('')}\x3C/div>` : ''}\x3C/button>`;
 }
 function section(title, list, empty){
   return `\x3Ch2>${esc(title)}（${list.length}）\x3C/h2>${list.length ? list.map(caseCard).join('') : `\x3Cp class="empty">${esc(empty)}\x3C/p>`}`;
 }
+// 首頁：進行中＋草稿的案件持續監聽，有人送出動作就自動更新
+let homeUnsub = null, homeReady = null;
+function startHome(){
+  if(homeReady) return homeReady;
+  homeReady = new Promise((resolve, reject) => {
+    const qy = query(collection(db, 'cases'), where('status', 'in', OPEN_STATES.concat(['草稿'])));
+    homeUnsub = onSnapshot(qy, snap => {
+      const list = snap.docs.map(d => caseView(d.id, d.data()));
+      S.home = buildHome(list);
+      resolve();
+      if(S.view && S.view.type === 'home') renderHome();
+    }, err => { homeReady = null; reject(new Error('讀取案件失敗：' + (err.code || err.message))); });
+  });
+  return homeReady;
+}
+function byDeadline(x, y){
+  if(x.deadline && y.deadline) return x.deadline < y.deadline ? -1 : 1;
+  if(x.deadline) return -1;
+  if(y.deadline) return 1;
+  return x.created < y.created ? -1 : 1;
+}
+function buildHome(all){
+  const acct = S.account;
+  const mine = c => acct.store === '全部' || c.store === acct.store;
+  const open = all.filter(c => OPEN_STATES.indexOf(c.status) >= 0).sort(byDeadline);
+  return {
+    account: acct,
+    store: open.filter(c => c.stage === '門市' && mine(c)),
+    lead: open.filter(c => c.stage === '盤點長'),
+    owner: open.filter(c => c.stage === '老闆'),
+    others: open.filter(c => c.stage === '門市' && !mine(c)),
+    drafts: all.filter(c => c.status === '草稿' && mine(c)),
+    scenes: SCENES, stores: STORES, brands: S.brands
+  };
+}
+async function loadBrands(){
+  try {
+    const snap = await getDocs(query(collection(db, 'brands'), orderBy('order')));
+    S.brands = snap.docs.map(d => d.data().name).filter(Boolean);
+  } catch(e){}
+}
+async function boot(){
+  try { await ensureAccount(); } catch(e){ busy(); fatal(e.message); return false; }
+  if(!S.brandsLoaded){ S.brandsLoaded = true; loadBrands(); }
+  return true;
+}
 async function openHome(){
-  busy('載入中…');
-  try { S.home = await call('getHome'); busy(); renderHome(); }
+  stopCase();
+  if(!S.home) busy('載入中…');
+  try { if(!(await boot())) return; await startHome(); busy(); renderHome(); }
   catch(e){ busy(); fatal(e.message); }
 }
 function renderHome(){
@@ -398,14 +750,51 @@ function renderHome(){
   bindTop();
   document.getElementById('new').onclick = renderNew;
   document.getElementById('hist').onclick = () => renderHistory(false);
-  document.getElementById('reload').onclick = openHome;
+  document.getElementById('reload').onclick = () => location.reload();
   document.getElementById('qgo').onclick = () => { const v = document.getElementById('q').value.trim().toUpperCase(); if(v) openCase(v); };
   $app.querySelectorAll('[data-case]').forEach(b => b.onclick = () => openCase(b.dataset.case));
 }
 
 /* ---------- 開新盤點單 ---------- */
+/* ---------- 文字自動暫存：開單表單、下一步表單打的字存在這台裝置，送出成功才清掉 ---------- */
+const DRAFT_NEW = 'inv_draft_new';
+function saveLocal(k, v){ try { if(v) localStorage.setItem(k, JSON.stringify(v)); else localStorage.removeItem(k); } catch(e){} }
+function loadLocal(k){ try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e){ return null; } }
+function collectNew(){
+  const v = id => { const el = document.getElementById(id); return el ? el.value : ''; };
+  return {
+    code: v('code'), scene: v('scene'), store: v('store'), note: v('note'),
+    items: Array.from(document.querySelectorAll('#rows .item')).map(r => ({
+      main: r.querySelector('input[type=radio]').checked, sku: r.querySelector('.sku').value, brand: r.querySelector('.brand').value,
+      brandOther: r.querySelector('.brand-other').value, model: r.querySelector('.model').value, spec: r.querySelector('.spec').value,
+      sys: r.querySelector('.qa').value, paper: r.querySelector('.qb').value, stock: r.querySelector('.qc').value
+    }))
+  };
+}
+function newHasText(d){ return !!(d && (d.code || d.scene || d.store || d.note || (d.items || []).some(it => it.sku || it.brand || it.brandOther || it.model || it.spec || it.sys !== '' || it.paper !== '' || it.stock !== ''))); }
+function saveNewDraft(){ if(S.view && S.view.type === 'new'){ const d = collectNew(); saveLocal(DRAFT_NEW, newHasText(d) ? d : null); } }
+function restoreNew(d){
+  const set = (id, val) => { const el = document.getElementById(id); if(el && val != null) el.value = val; };
+  set('code', d.code); set('scene', d.scene); set('store', d.store); set('note', d.note);
+  const rows = document.getElementById('rows'); rows.innerHTML = '';
+  const items = d.items && d.items.length ? d.items : [{ main: true }];
+  items.forEach(it => {
+    addRow(!!it.main);
+    const r = rows.lastElementChild;
+    const q = (sel, val) => { if(val != null) r.querySelector(sel).value = val; };
+    q('.sku', it.sku); q('.model', it.model); q('.spec', it.spec); q('.qa', it.sys); q('.qb', it.paper); q('.qc', it.stock);
+    const sel = r.querySelector('.brand');
+    if(it.brand && Array.from(sel.options).some(o => o.value === it.brand)) sel.value = it.brand;
+    else if(it.brand){ sel.value = '__other'; }
+    if(sel.value === '__other'){ const o = r.querySelector('.brand-other'); o.hidden = false; o.value = it.brandOther || (it.brand !== '__other' ? it.brand : '') || ''; }
+  });
+  renumberRows();
+}
+function actDraftKey(id){ return 'inv_draft_act_' + id; }
+
 const NEW_TYPES = [['紙本頁面', '該款全部尺寸、花色的存貨本頁面', true], ['周邊資料', '前後頁、可能誤寫的地方', false], ['結帳留證', '結帳時拍的帽子或箱子', false], ['現貨', '現場的帽子', false]];
 function renderNew(){
+  S.view = { type: 'new' };   // 開單時首頁資料更新也不會蓋掉表單
   const h = S.home;
   const pickStore = h.account.store === '全部';
   S.draft = { photos: [] };
@@ -424,18 +813,28 @@ function renderNew(){
     \x3Cbutton class="btn primary block" id="submit" style="margin-top:8px">送出盤點單\x3C/button>`;
   bindTop(renderHome);
   addRow(true);
-  document.getElementById('addrow').onclick = () => addRow(false);
+  document.getElementById('addrow').onclick = () => { addRow(false); saveNewDraft(); };
   renderPhotoGroups();
   document.getElementById('submit').onclick = submitNew;
+  const saved = loadLocal(DRAFT_NEW);
+  if(newHasText(saved)){
+    restoreNew(saved);
+    const n = document.createElement('div'); n.className = 'notice'; n.id = 'restored';
+    n.innerHTML = '已帶回上次未送出的內容（照片需要重新選）。\x3Cbutton class="btn small" id="clearDraft" style="margin-left:8px">清空重填\x3C/button>';
+    $app.querySelector('h1').after(n);
+    document.getElementById('clearDraft').onclick = () => { if(confirm('要清空這張還沒送出的盤點單嗎？')){ saveLocal(DRAFT_NEW, null); renderNew(); } };
+  }
+  $app.oninput = $app.onchange = () => { saveNewDraft(); };
 }
 function renumberRows(){
+  setTimeout(saveNewDraft, 0);
   document.querySelectorAll('#rows .item').forEach((r, i) => {
     r.querySelector('.no').textContent = '品項 ' + (i + 1);
     r.classList.toggle('main', r.querySelector('input[type=radio]').checked);
   });
 }
 function brandOptions(){
-  const list = (S.home && S.home.brands) || [];
+  const list = S.brands || [];
   return `\x3Coption value="">請選擇\x3C/option>${list.map(b => `\x3Coption>${esc(b)}\x3C/option>`).join('')}\x3Coption value="__other">其他（自行填入）\x3C/option>`;
 }
 function addRow(main){
@@ -443,9 +842,9 @@ function addRow(main){
   r.innerHTML = `\x3Cdiv class="ihead">\x3Cspan class="no">\x3C/span>\x3Clabel>\x3Cinput type="radio" name="main" ${main ? 'checked' : ''}>★ 數量有問題的\x3C/label>\x3Cspan class="sp">\x3C/span>\x3Cbutton class="x" aria-label="刪除這一項">×\x3C/button>\x3C/div>
     \x3Cdiv class="g2">\x3Clabel>\x3Cspan class="lab">商品編碼\x3C/span>\x3Cinput type="text" class="sku" inputmode="text" maxlength="8" autocapitalize="characters" autocomplete="off">\x3C/label>
       \x3Clabel>\x3Cspan class="lab">廠牌\x3C/span>\x3Cselect class="brand">${brandOptions()}\x3C/select>\x3C/label>
-      \x3Clabel>\x3Cspan class="lab">型號\x3C/span>\x3Cinput type="text" class="model" placeholder="K803" autocapitalize="characters" autocomplete="off">\x3C/label>\x3C/div>
+      \x3Clabel>\x3Cspan class="lab">型號\x3C/span>\x3Cinput type="text" class="model" autocapitalize="characters" autocomplete="off">\x3C/label>\x3C/div>
     \x3Cinput type="text" class="brand-other" placeholder="請輸入廠牌名稱" hidden style="margin-bottom:6px">
-    \x3Clabel>\x3Cspan class="lab">品名、顏色、尺寸\x3C/span>\x3Cinput type="text" class="spec" placeholder="素色消光黑 L" style="margin-bottom:6px">\x3C/label>
+    \x3Clabel>\x3Cspan class="lab">品名、顏色、尺寸\x3C/span>\x3Cinput type="text" class="spec" style="margin-bottom:6px">\x3C/label>
     \x3Cdiv class="g3">\x3Clabel>\x3Cspan class="lab">\x3Cspan class="q a">(A) 系統數量\x3C/span>\x3C/span>\x3Cinput type="number" inputmode="numeric" class="qa">\x3C/label>
       \x3Clabel>\x3Cspan class="lab">\x3Cspan class="q b">(B) 紙本數量\x3C/span>\x3C/span>\x3Cinput type="number" inputmode="numeric" class="qb">\x3C/label>
       \x3Clabel>\x3Cspan class="lab">\x3Cspan class="q c">(C) 現貨數量\x3C/span>\x3C/span>\x3Cinput type="number" inputmode="numeric" class="qc">\x3C/label>\x3C/div>`;
@@ -466,14 +865,21 @@ function renderPhotoGroups(){
   box.innerHTML = NEW_TYPES.map(([t, hint, req]) => {
     const list = S.draft.photos.map((p, i) => [p, i]).filter(([p]) => p.type === t);
     return `\x3Cdiv class="pgroup">\x3Ch3>${esc(t)}${req ? ' \x3Cem>必填\x3C/em>' : ''}｜${esc(hint)}\x3C/h3>
-      \x3Cdiv class="photos">${list.map(([p, i]) => `\x3Cdiv class="ph">\x3Cimg src="${p.thumb}" alt="">\x3Cbutton class="rm" data-rm="${i}" aria-label="移除">×\x3C/button>\x3C/div>`).join('')}\x3C/div>
+      \x3Cdiv class="dtiles" data-group="${esc(t)}">\x3C/div>
       \x3Clabel class="btn small file">＋ 拍照或選照片\x3Cinput type="file" accept="image/*" multiple data-type="${esc(t)}">\x3C/label>\x3C/div>`;
   }).join('');
-  box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { S.draft.photos.splice(Number(b.dataset.rm), 1); renderPhotoGroups(); });
+  // 每一類各自一組小圖；移除、編輯、標記改的是 S.draft.photos 裡同一個物件
+  box.querySelectorAll('[data-group]').forEach(g => {
+    const sub = S.draft.photos.filter(p => p.type === g.dataset.group);
+    draftTiles(sub, g, () => {
+      S.draft.photos = S.draft.photos.filter(p => p.type !== g.dataset.group || sub.indexOf(p) >= 0);
+      renderPhotoGroups();
+    });
+  });
   box.querySelectorAll('input[type=file]').forEach(inp => inp.onchange = async () => {
     const files = Array.from(inp.files || []); if(!files.length) return;
     busy('處理照片…');
-    try { for(const f of files){ const im = await makeImages(f); S.draft.photos.push({ type: inp.dataset.type, full: im.full, thumb: im.thumb }); } }
+    try { for(const f of files){ const im = await makeImages(f); S.draft.photos.push(newDraftPhoto(inp.dataset.type, im)); } }
     catch(e){ toast(e.message, true); }
     busy(); renderPhotoGroups();
   });
@@ -509,10 +915,14 @@ async function submitNew(){
   }
   if(!S.draft.photos.some(p => p.type === '紙本頁面')){ err.textContent = '至少要拍一張紙本頁面'; return; }
   let id = null;
+  const t0 = performance.now(), sec = t => ((t - t0) / 1000).toFixed(1);
   try {
     busy('建立盤點單…'); id = await call('createCase', data);
+    const t1 = performance.now();
+    saveLocal(DRAFT_NEW, null);   // 已經存成草稿，文字暫存可以清掉
     const ps = S.draft.photos;
-    for(let i = 0; i < ps.length; i++){ busy(`上傳照片 ${i + 1}／${ps.length}…`); await call('uploadPhoto', id, data.code, ps[i].type, ps[i].full, ps[i].thumb); }
+    await uploadAll(id, data.code, ps, false);
+    const t2 = performance.now();
     busy('送出中…'); await call('finalizeCase', id, data.code);
     busy(); renderSubmitted(id, data.code);
   } catch(e){
@@ -521,8 +931,9 @@ async function submitNew(){
     else err.textContent = e.message;
   }
 }
-function renderSubmitted(id, code){
-  $app.innerHTML = topBar(false) + `\x3Cdiv class="notice">\x3Ch2 style="margin-top:0">盤點單 ${esc(id)} 已送出\x3C/h2>
+function renderSubmitted(id, code, timing){
+  S.view = { type: 'submitted' };
+  $app.innerHTML = topBar(false) + `\x3Cdiv class="notice">\x3Ch2 style="margin-top:0">盤點單 ${esc(id)} 已送出\x3C/h2>${timing ? `\x3Cp class="empty" style="margin-top:-6px">${esc(timing)}\x3C/p>` : ''}
     \x3Cp>照片已經保存，\x3Cb>現在可以修改紙本存貨本\x3C/b>，讓紙本與現貨一致。改完請按下方按鈕。\x3C/p>\x3C/div>
     \x3Cbutton class="btn primary block" id="paper">紙本已修改\x3C/button>
     \x3Cp>\x3Cbutton class="link" id="later">稍後再改，先看案件\x3C/button>\x3C/p>`;
@@ -532,12 +943,51 @@ function renderSubmitted(id, code){
 }
 
 /* ---------- 案件詳情 ---------- */
-async function openCase(id){
+// 案件頁：案件本身、處理紀錄、照片三份資料持續監聽；別人送出動作或上傳照片時自動更新
+let caseSub = null;
+function stopCase(){ if(caseSub){ caseSub.offs.forEach(f => f()); caseSub = null; } const u = document.querySelector('.updated'); if(u) u.remove(); }
+async function openCase(id, keepScroll){
+  id = String(id || '').trim().toUpperCase();
+  if(caseSub && caseSub.id === id && caseSub.d){ renderCase(caseSub.d, keepScroll); return; }
+  stopCase();
   busy('載入案件…');
-  try {
-    if(!S.home) S.home = await call('getHome');
-    const d = await call('getCase', id); busy(); renderCase(d);
-  } catch(e){ busy(); toast(e.message, true); if(S.home) renderHome(); else fatal(e.message); }
+  if(!(await boot())) return;
+  startHome().catch(() => {});
+  const sub = caseSub = { id, c: null, events: null, photos: null, d: null, offs: [], first: true };
+  const ref = doc(db, 'cases', id);
+  const fail = err => { if(caseSub !== sub) return; busy(); stopCase(); toast('讀取案件失敗：' + (err.code || err.message), true); openHome(); };
+  const update = () => {
+    if(caseSub !== sub || !sub.c || !sub.events || !sub.photos) return;
+    sub.d = {
+      c: sub.c, items: sub.c.items, events: sub.events, photos: sub.photos,
+      actions: actionsFor(sub.c), photoTypes: PHOTO_TYPES
+    };
+    if(sub.first){ sub.first = false; busy(); renderCase(sub.d); return; }
+    if(!(S.view && S.view.type === 'case' && S.view.id === id)) return;
+    // 正在填寫表單或看大圖時不打斷，改成顯示「有新的更新」
+    const typing = document.querySelector('.overlay, .editor') || (document.getElementById('actform') && !document.getElementById('actform').hidden);
+    if(typing){ showUpdated(() => renderCase(sub.d, true)); }
+    else renderCase(sub.d, true);
+  };
+  sub.offs.push(onSnapshot(ref, snap => {
+    if(!snap.exists()){ if(caseSub === sub){ busy(); stopCase(); toast('找不到案件 ' + id, true); openHome(); } return; }
+    sub.c = caseView(snap.id, snap.data()); update();
+  }, fail));
+  sub.offs.push(onSnapshot(collection(ref, 'events'), snap => {
+    sub.events = snap.docs.map(d => { const e = d.data(); return { at: iso(e.at), by: e.by || e.code || '', code: String(e.code || '').toUpperCase(), action: e.action || '', from: e.from || '', to: e.to || '', content: e.content || '', device: e.device || '' }; });
+    update();
+  }, fail));
+  sub.offs.push(onSnapshot(collection(ref, 'photos'), snap => {
+    sub.photos = snap.docs.map(d => { const p = d.data(); return { id: d.id, fileId: p.fileId || d.id, originalFileId: p.originalFileId || '', edited: !!p.edited, phase: p.phase || '', num: Number(p.num) || 0, type: p.type || '', code: String(p.code || '').toUpperCase(), by: p.by || '', at: iso(p.at), thumb: photoUrl(p.fileId || d.id, 400) }; })
+      .sort((a, b) => a.num - b.num);
+    update();
+  }, fail));
+}
+function showUpdated(apply){
+  if(document.querySelector('.updated')) return;
+  const b = document.createElement('button'); b.className = 'btn primary updated'; b.textContent = '案件有新的更新，點這裡查看';
+  b.onclick = () => { b.remove(); if(document.querySelector('.editor')) return; const o = document.querySelector('.lightbox'); if(o) o.remove(); apply(); };
+  document.body.appendChild(b);
 }
 function defaultPhotoType(status){
   if(S.lead) return '盤點長說明';
@@ -556,9 +1006,11 @@ function attachPhotos(d){
   return { byEvent, pending };
 }
 function photoThumb(p){
-  return `\x3Cbutton class="ph" data-photo="${esc(p.id)}" aria-label="放大照片 #${p.num}">\x3Cimg src="${esc(p.thumb)}" alt="">\x3Cspan class="num">#${p.num}\x3C/span>\x3Cspan class="ptag">${esc(p.type)}\x3C/span>\x3C/button>`;
+  return `\x3Cbutton class="ph" data-photo="${esc(p.fileId)}" aria-label="放大照片 #${p.num}">\x3Cimg src="${esc(p.thumb)}" data-fid="${esc(p.fileId)}" data-w="400" onerror="photoFallback(this)" loading="lazy" alt="">${p.phase ? `\x3Cspan class="phase ${p.phase === 'AFTER' ? 'after' : ''}">${esc(p.phase)}\x3C/span>` : ''}\x3Cspan class="num">#${p.num}\x3C/span>\x3Cspan class="ptag">${esc(p.type)}\x3C/span>\x3C/button>`;
 }
-function renderCase(d){
+function renderCase(d, keepScroll){
+  const y = keepScroll ? window.scrollY : 0;
+  const u = document.querySelector('.updated'); if(u) u.remove();
   S.view = { type: 'case', id: d.c.id };
   const c = d.c, final = c.status === '已結案' || c.status === '已撤銷', draft = c.status === '草稿';
   const groups = d.photoTypes.map(t => [t, d.photos.filter(p => p.type === t)]).filter(([, l]) => l.length);
@@ -579,7 +1031,7 @@ function renderCase(d){
       ${c.note ? `\x3Cdt>備註\x3C/dt>\x3Cdd style="white-space:pre-wrap">${esc(c.note)}\x3C/dd>` : ''}
     \x3C/dl>\x3C/div>
     \x3Ch2>可能誤差的品項\x3C/h2>\x3Cdiv class="card" style="overflow-x:auto">\x3Ctable class="items">\x3Cthead>\x3Ctr>\x3Cth class="n">\x3Cspan class="q a">(A) 系統\x3C/span>\x3C/th>\x3Cth class="n">\x3Cspan class="q b">(B) 紙本\x3C/span>\x3C/th>\x3Cth class="n">\x3Cspan class="q c">(C) 現貨\x3C/span>\x3C/th>\x3Cth class="n">差異\x3C/th>\x3C/tr>\x3C/thead>
-      \x3Ctbody>${d.items.map(it => `\x3Ctr class="nm">\x3Ctd colspan="4">${it.main ? '★ ' : ''}\x3Cb>${esc([it.brand, it.model].filter(Boolean).join(' '))}\x3C/b> ${esc(it.spec)}${it.sku ? `　\x3Cspan class="empty" style="font-size:12.5px">商品編碼 ${esc(it.sku)}\x3C/span>` : ''}\x3C/td>\x3C/tr>\x3Ctr>\x3Ctd class="n">${esc(it.sys)}\x3C/td>\x3Ctd class="n">${esc(it.paper)}\x3C/td>\x3Ctd class="n">${esc(it.stock)}\x3C/td>\x3Ctd class="n">\x3Cb>${signed(it.diff)}\x3C/b>\x3C/td>\x3C/tr>`).join('')}\x3C/tbody>\x3C/table>
+      \x3Ctbody>${d.items.map(it => `\x3Ctr class="nm">\x3Ctd colspan="4">${it.main ? '★ ' : ''}${it.sku ? `\x3Cspan class="skutag">${esc(it.sku)}\x3C/span> ` : ''}\x3Cb>${esc([it.brand, it.model].filter(Boolean).join(' '))}\x3C/b> ${esc(it.spec)}\x3C/td>\x3C/tr>\x3Ctr>\x3Ctd class="n">${esc(it.sys)}\x3C/td>\x3Ctd class="n">${esc(it.paper)}\x3C/td>\x3Ctd class="n">${esc(it.stock)}\x3C/td>\x3Ctd class="n">\x3Cb>${signed(it.diff)}\x3C/b>\x3C/td>\x3C/tr>`).join('')}\x3C/tbody>\x3C/table>
       \x3Cp class="qnote">\x3Cspan class="q a">(A)\x3C/span> 系統數量＝線上系統　\x3Cspan class="q b">(B)\x3C/span> 紙本數量＝存貨本　\x3Cspan class="q c">(C)\x3C/span> 現貨數量＝實際點到\x3Cbr>差異＝(C) 現貨 − (A) 系統；正數表示現貨比系統多。\x3C/p>\x3C/div>
     \x3Ch2>處理紀錄\x3C/h2>\x3Cdiv class="card">\x3Cul class="tl">${d.events.map((e, i) => `\x3Cli>\x3Cdiv class="w">${when(e.at)}・${esc(e.by)}${e.device ? '・' + esc(e.device) : ''}\x3C/div>\x3Cb>${esc(e.action)}\x3C/b>${e.to && e.to !== e.from ? `\x3Cspan class="empty">　→ ${esc(e.to)}\x3C/span>` : ''}${e.content ? `\x3Cp>${esc(e.content)}\x3C/p>` : ''}${att.byEvent[i] && att.byEvent[i].length ? `\x3Cdiv class="photos tlph">${att.byEvent[i].map(photoThumb).join('')}\x3C/div>` : ''}\x3C/li>`).join('')}\x3C/ul>\x3C/div>
     \x3Ch2>照片（${d.photos.length}）\x3C/h2>\x3Cdiv class="card">
@@ -591,9 +1043,15 @@ function renderCase(d){
     \x3C/div>
     \x3Cp>\x3Cbutton class="link" id="reload">重新整理\x3C/button>\x3C/p>
     ${draft ? `\x3Cdiv class="actions">\x3Cbutton class="btn primary" id="finalize">送出盤點單\x3C/button>\x3C/div>` : final ? '' : nextStepHtml(c, d)}`;
-  bindTop(() => { if(S.backTo === 'history'){ S.backTo = null; renderHistory(true); } else openHome(); });
-  document.getElementById('reload').onclick = () => openCase(c.id);
-  $app.querySelectorAll('[data-photo]').forEach(b => b.onclick = () => openPhoto(b.dataset.photo, b.querySelector('img').src));
+  bindTop(() => { stopCase(); if(S.backTo === 'history'){ S.backTo = null; renderHistory(true); } else openHome(); });
+  document.getElementById('reload').onclick = () => location.reload();
+  // 左右滑的範圍：同一組小圖（處理紀錄裡是同一步驟，「所有照片」裡是同一類別）
+  $app.querySelectorAll('[data-photo]').forEach(b => b.onclick = () => {
+    const ids = Array.from(b.closest('.photos').querySelectorAll('[data-photo]')).map(x => x.dataset.photo);
+    const group = ids.map(id => d.photos.find(p => p.fileId === id)).filter(Boolean);
+    openGallery(group, ids.indexOf(b.dataset.photo));
+  });
+  if(keepScroll) window.scrollTo(0, y); else window.scrollTo(0, 0);
 
   const paper = document.getElementById('paper');
   if(paper) paper.onclick = async () => {
@@ -605,17 +1063,12 @@ function renderCase(d){
   if(pfile) pfile.onchange = async () => {
     const files = Array.from(pfile.files || []); if(!files.length) return;
     const type = document.getElementById('ptype').value;
-    const r = S.lead ? { code: '' } : await ask({ title: `上傳 ${files.length} 張「${type}」照片`, okLabel: '上傳' });
-    if(!r){ pfile.value = ''; return; }
-    try {
-      for(let i = 0; i < files.length; i++){
-        busy(`上傳照片 ${i + 1}／${files.length}…`);
-        const im = await makeImages(files[i]);
-        await call('uploadPhoto', c.id, r.code, type, im.full, im.thumb, S.lead ? S.lead.token : '');
-      }
-      busy(); toast('照片已上傳');
-    } catch(e){ busy(); toast(e.message, true); }
-    openCase(c.id);
+    busy('處理照片…');
+    const list = [];
+    try { for(const f of files){ list.push(newDraftPhoto(type, await makeImages(f))); } }
+    catch(e){ toast(e.message, true); }
+    busy(); pfile.value = '';
+    if(list.length) uploadSheet(c, type, list);
   };
 
   const fin = document.getElementById('finalize');
@@ -642,7 +1095,7 @@ function renderHistory(keep){
       ${allStores ? `\x3Cdiv>\x3Clabel class="f" for="hst">分店\x3C/label>\x3Cselect id="hst">\x3Coption value="">全部分店\x3C/option>${h.stores.map(x => `\x3Coption ${q.store === x ? 'selected' : ''}>${esc(x)}\x3C/option>`).join('')}\x3C/select>\x3C/div>` : '\x3Cdiv>\x3C/div>'}
       \x3Cdiv>\x3Clabel class="f" for="hf">立案時間：從\x3C/label>\x3Cinput type="date" id="hf" value="${esc(q.from || '')}">\x3C/div>
       \x3Cdiv>\x3Clabel class="f" for="ht">到\x3C/label>\x3Cinput type="date" id="ht" value="${esc(q.to || '')}">\x3C/div>
-      \x3Cdiv>\x3Clabel class="f" for="hb">廠牌\x3C/label>\x3Cselect id="hb">\x3Coption value="">全部廠牌\x3C/option>${(h.brands || []).map(x => `\x3Coption ${q.brand === x ? 'selected' : ''}>${esc(x)}\x3C/option>`).join('')}\x3C/select>\x3C/div>
+      \x3Cdiv>\x3Clabel class="f" for="hb">廠牌\x3C/label>\x3Cselect id="hb">\x3Coption value="">全部廠牌\x3C/option>${(S.brands || []).map(x => `\x3Coption ${q.brand === x ? 'selected' : ''}>${esc(x)}\x3C/option>`).join('')}\x3C/select>\x3C/div>
       \x3Cdiv>\x3Clabel class="f" for="hm">型號或商品編碼\x3C/label>\x3Cinput type="search" id="hm" value="${esc(q.model || '')}" placeholder="例如 803">\x3C/div>
       \x3Cdiv class="full">\x3Clabel class="f" for="hp">相關人員（代碼或名字）\x3C/label>\x3Cinput type="search" id="hp" value="${esc(q.person || '')}">\x3C/div>
     \x3C/div>
@@ -663,7 +1116,7 @@ async function runSearch(more){
   }
   busy('搜尋中…');
   try {
-    const r = await call('searchCases', Object.assign({}, S.hist.q, { offset: S.hist.items.length, token: S.lead ? S.lead.token : '' }));
+    const r = await call('searchCases', Object.assign({}, S.hist.q, { offset: S.hist.items.length }));
     S.hist.items = S.hist.items.concat(r.items); S.hist.total = r.total;
     busy(); renderHistResults();
   } catch(e){ busy(); toast(e.message, true); }
@@ -675,6 +1128,91 @@ function renderHistResults(){
     ${items.length < total ? `\x3Cbutton class="btn block more" id="hmore">載入更多（已顯示 ${items.length}／${total}）\x3C/button>` : ''}`;
   box.querySelectorAll('[data-case]').forEach(b => b.onclick = () => { S.backTo = 'history'; openCase(b.dataset.case); });
   const m = document.getElementById('hmore'); if(m) m.onclick = () => runSearch(true);
+}
+
+/* ---------- 管理頁（只有老闆登入後可以進入） ---------- */
+const ADMIN_TABS = [['people', '人員'], ['devices', '裝置碼'], ['brands', '廠牌'], ['settings', '設定']];
+const SETTING_HINTS = {
+  'webhook_盤點長': 'Discord 頻道的 webhook 網址', '系統網址': 'Discord 通知裡「開啟案件」的網址',
+  '盤點長期限天數': '盤點長要在幾天內處理', '老闆通知差異門檻': '查無原因時，差異達幾頂就通知老闆', '帽款月通知次數': '同一帽款當月 ±1 超過幾次就通知老闆'
+};
+function isOwner(){ return !!(S.lead && S.lead.role === '老闆'); }
+async function openAdmin(tab){
+  if(!isOwner()){ toast('只有老闆登入後可以進入管理頁', true); return; }
+  stopCase();
+  busy('載入管理資料…');
+  try { S.admin = await call('adminGet'); busy(); renderAdmin(tab || 'people'); }
+  catch(e){ busy(); toast(e.message, true); }
+}
+async function adminDo(label, fn, ...args){
+  busy('儲存中…');
+  try { await call(fn, ...args); S.admin = await call('adminGet'); busy(); toast(label); renderAdmin(S.view.tab); return true; }
+  catch(e){ busy(); toast(e.message, true); return false; }
+}
+function renderAdmin(tab, keepBrands){
+  S.view = { type: 'admin', tab };
+  const A = S.admin, opts = (list, v) => list.map(x => `\x3Coption ${x === v ? 'selected' : ''}>${esc(x)}\x3C/option>`).join('');
+  let body = '';
+  if(tab === 'people'){
+    body = `\x3Cdiv class="card">\x3Ch2 style="margin-top:0">新增人員\x3C/h2>\x3Cdiv class="agrid">
+        \x3Clabel>\x3Cspan class="lab">代碼\x3C/span>\x3Cinput type="text" id="np_code" autocapitalize="characters" autocomplete="off">\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">名字\x3C/span>\x3Cinput type="text" id="np_name" autocomplete="off">\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">角色\x3C/span>\x3Cselect id="np_role">${opts(A.roles, '門市')}\x3C/select>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">密碼（盤點長、老闆必填）\x3C/span>\x3Cinput type="text" id="np_pin" autocomplete="off">\x3C/label>\x3C/div>
+        \x3Cbutton class="btn primary small" id="np_add" style="margin-top:8px">新增\x3C/button>\x3C/div>
+      ${A.people.map((p, i) => `\x3Cdiv class="card">\x3Cdiv class="ahead">\x3Cb>${esc(p.code)}\x3C/b>\x3C/div>\x3Cdiv class="agrid">
+        \x3Clabel>\x3Cspan class="lab">名字\x3C/span>\x3Cinput type="text" data-p="${i}" data-k="name" value="${esc(p.name)}">\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">角色\x3C/span>\x3Cselect data-p="${i}" data-k="role">${opts(A.roles, p.role)}\x3C/select>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">密碼\x3C/span>\x3Cinput type="text" data-p="${i}" data-k="pin" value="${esc(p.pin)}" autocomplete="off">\x3C/label>\x3C/div>
+        \x3Cdiv class="arow">\x3Cbutton class="btn small primary" data-psave="${i}">儲存\x3C/button>\x3Cbutton class="btn small danger" data-pdel="${i}">刪除\x3C/button>\x3C/div>\x3C/div>`).join('')}`;
+  } else if(tab === 'devices'){
+    body = `\x3Cdiv class="card">\x3Ch2 style="margin-top:0">新增裝置碼\x3C/h2>\x3Cdiv class="agrid">
+        \x3Clabel>\x3Cspan class="lab">裝置碼\x3C/span>\x3Cspan style="display:flex;gap:6px">\x3Cinput type="text" id="nd_code" autocomplete="off">\x3Cbutton class="btn small" id="nd_gen" type="button">產生\x3C/button>\x3C/span>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">分店\x3C/span>\x3Cselect id="nd_store">\x3Coption value="">請選擇\x3C/option>${opts(A.stores, '')}\x3C/select>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">裝置名稱\x3C/span>\x3Cinput type="text" id="nd_name" placeholder="例如：北屯店手機" autocomplete="off">\x3C/label>\x3C/div>
+        \x3Cbutton class="btn primary small" id="nd_add" style="margin-top:8px">新增\x3C/button>\x3C/div>
+      ${A.devices.map((d, i) => `\x3Cdiv class="card">\x3Cdiv class="ahead">\x3Cb>${esc(d.name || '（未命名）')}\x3C/b>\x3Cspan class="empty" style="margin:0">裝置碼 ${esc(d.code)}\x3C/span>
+          \x3Cspan class="chip ${d.bound ? 'done' : ''}">${d.bound ? '已綁定' + (d.boundAt ? ' ' + day(d.boundAt) : '') : '未綁定'}\x3C/span>\x3C/div>\x3Cdiv class="agrid">
+        \x3Clabel>\x3Cspan class="lab">分店\x3C/span>\x3Cselect data-d="${i}" data-k="store">${opts(A.stores, d.store)}\x3C/select>\x3C/label>
+        \x3Clabel>\x3Cspan class="lab">裝置名稱\x3C/span>\x3Cinput type="text" data-d="${i}" data-k="name" value="${esc(d.name)}">\x3C/label>\x3C/div>
+        \x3Cdiv class="arow">\x3Cbutton class="btn small primary" data-dsave="${i}">儲存\x3C/button>${d.bound ? `\x3Cbutton class="btn small" data-dclear="${i}">清空綁定\x3C/button>` : ''}\x3Cbutton class="btn small danger" data-ddel="${i}">刪除\x3C/button>\x3C/div>\x3C/div>`).join('')}
+      \x3Cp class="empty">「清空綁定」：裝置換機或重新安裝時使用，下一台輸入這組裝置碼的裝置會重新綁定。\x3Cbr>「刪除」：這組裝置碼不能再用，已經登入的裝置也會失去讀取權限。\x3C/p>`;
+  } else if(tab === 'brands'){
+    if(!keepBrands || !S.brandEdit) S.brandEdit = A.brands.slice();   // 調整中的順序重畫時保留，換分頁或儲存後才重新讀
+    body = `\x3Cdiv class="card">\x3Cp class="empty" style="margin-top:0">順序就是開單時廠牌下拉選單的順序。改完按「儲存廠牌」。\x3C/p>
+      \x3Cdiv id="blist">${S.brandEdit.map((b, i) => `\x3Cdiv class="brow">\x3Cspan class="sp">${esc(b)}\x3C/span>\x3Cbutton class="btn small" data-bup="${i}" ${i ? '' : 'disabled'} aria-label="往上">↑\x3C/button>\x3Cbutton class="btn small" data-bdown="${i}" ${i < S.brandEdit.length - 1 ? '' : 'disabled'} aria-label="往下">↓\x3C/button>\x3Cbutton class="btn small danger" data-bdel="${i}" aria-label="刪除">×\x3C/button>\x3C/div>`).join('')}\x3C/div>
+      \x3Cdiv style="display:flex;gap:8px;margin-top:10px">\x3Cinput type="text" id="nb" placeholder="新廠牌名稱">\x3Cbutton class="btn small" id="nb_add">加入\x3C/button>\x3C/div>
+      \x3Cbutton class="btn primary block" id="bsave" style="margin-top:12px">儲存廠牌\x3C/button>\x3C/div>`;
+  } else {
+    body = `\x3Cdiv class="card">${A.settings.map((s, i) => `\x3Clabel class="f" for="st${i}">${esc(s.key)}${SETTING_HINTS[s.key] ? `\x3Cspan class="empty" style="font-size:12.5px">　${esc(SETTING_HINTS[s.key])}\x3C/span>` : ''}\x3C/label>\x3Cinput type="text" id="st${i}" value="${esc(s.value)}" autocomplete="off">`).join('')}
+      \x3Cbutton class="btn primary block" id="ssave" style="margin-top:14px">儲存設定\x3C/button>\x3C/div>`;
+  }
+  $app.innerHTML = topBar(true) + `\x3Ch1>管理\x3C/h1>\x3Cdiv class="choices" style="margin-bottom:12px">${ADMIN_TABS.map(([k, n]) => `\x3Cbutton class="choice" data-tab="${k}" aria-pressed="${k === tab}">${n}\x3C/button>`).join('')}\x3C/div>` + body;
+  bindTop(() => openHome());
+  $app.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { S.brandEdit = null; renderAdmin(b.dataset.tab); });
+  const val = id => document.getElementById(id).value.trim();
+  const field = (attr, i, k) => $app.querySelector(`[data-${attr}="${i}"][data-k="${k}"]`).value.trim();
+  if(tab === 'people'){
+    document.getElementById('np_add').onclick = () => adminDo('已新增人員', 'adminSavePerson', { code: val('np_code'), name: val('np_name'), role: val('np_role'), pin: val('np_pin') }, true);
+    $app.querySelectorAll('[data-psave]').forEach(b => b.onclick = () => { const i = b.dataset.psave; adminDo('已儲存', 'adminSavePerson', { code: A.people[i].code, name: field('p', i, 'name'), role: field('p', i, 'role'), pin: field('p', i, 'pin') }, false); });
+    $app.querySelectorAll('[data-pdel]').forEach(b => b.onclick = () => { const p = A.people[b.dataset.pdel]; if(confirm(`要刪除 ${p.code} ${p.name} 嗎？刪除後這個代碼就不能再用。`)) adminDo('已刪除', 'adminDeletePerson', p.code); });
+  } else if(tab === 'devices'){
+    document.getElementById('nd_gen').onclick = () => { const a = new Uint32Array(1); crypto.getRandomValues(a); document.getElementById('nd_code').value = String(10000 + a[0] % 90000); };
+    document.getElementById('nd_add').onclick = () => adminDo('已新增裝置碼', 'adminSaveDevice', { code: val('nd_code'), store: val('nd_store'), name: val('nd_name') }, true);
+    $app.querySelectorAll('[data-dsave]').forEach(b => b.onclick = () => { const i = b.dataset.dsave; adminDo('已儲存', 'adminSaveDevice', { code: A.devices[i].code, store: field('d', i, 'store'), name: field('d', i, 'name') }, false); });
+    $app.querySelectorAll('[data-dclear]').forEach(b => b.onclick = () => { const d = A.devices[b.dataset.dclear]; if(confirm(`要清空「${d.name}」的綁定嗎？下一台輸入裝置碼 ${d.code} 的裝置會重新綁定。`)) adminDo('已清空綁定', 'adminClearBinding', d.code); });
+    $app.querySelectorAll('[data-ddel]').forEach(b => b.onclick = () => { const d = A.devices[b.dataset.ddel]; if(confirm(`要刪除「${d.name}」（裝置碼 ${d.code}）嗎？用這組碼的裝置會不能再使用系統。`)) adminDo('已刪除', 'adminDeleteDevice', d.code); });
+  } else if(tab === 'brands'){
+    const re = () => renderAdmin('brands', true);
+    const L = S.brandEdit;
+    $app.querySelectorAll('[data-bup]').forEach(b => b.onclick = () => { const i = +b.dataset.bup; [L[i - 1], L[i]] = [L[i], L[i - 1]]; re(); });
+    $app.querySelectorAll('[data-bdown]').forEach(b => b.onclick = () => { const i = +b.dataset.bdown; [L[i + 1], L[i]] = [L[i], L[i + 1]]; re(); });
+    $app.querySelectorAll('[data-bdel]').forEach(b => b.onclick = () => { L.splice(+b.dataset.bdel, 1); re(); });
+    document.getElementById('nb_add').onclick = () => { const v = val('nb'); if(v && L.indexOf(v) < 0){ L.push(v); re(); } };
+    document.getElementById('bsave').onclick = async () => { if(await adminDo('已儲存廠牌', 'adminSaveBrands', L)){ S.brandEdit = null; S.brands = S.admin.brands.slice(); renderAdmin('brands'); } };
+  } else {
+    document.getElementById('ssave').onclick = () => { const v = {}; A.settings.forEach((s, i) => { v[s.key] = val('st' + i); }); adminDo('已儲存設定', 'adminSaveSettings', v); };
+  }
 }
 
 /* ---------- 下一步：先選擇、再填寫、最後送出 ---------- */
@@ -713,7 +1251,20 @@ function bindNextStep(c, d){
       ${store ? `\x3Clabel class="f" for="ncode">你的人員代碼\x3C/label>\x3Cinput type="text" id="ncode" autocomplete="off" autocapitalize="characters" style="max-width:200px">` : ''}
       \x3Cdiv class="err-text" id="nerr2">\x3C/div>
       \x3Cbutton class="btn ${a.danger ? 'danger' : 'primary'} block" id="nsend" style="margin-top:12px">送出：${esc(a.label)}\x3C/button>`;
-    const first = form.querySelector('textarea,input'); if(first) first.focus();
+    // 帶回這張案件上次沒送出的內容
+    const dk = actDraftKey(c.id), saved = loadLocal(dk);
+    if(saved && saved.key === a.key){
+      a.fields.forEach((f, i) => { if(saved.values && saved.values[i] != null) document.getElementById('nf' + i).value = saved.values[i]; });
+      if(store && saved.code) document.getElementById('ncode').value = saved.code;
+      const n = document.createElement('p'); n.className = 'empty'; n.style.margin = '6px 0 0'; n.textContent = '已帶回上次未送出的內容';
+      form.prepend(n);
+    }
+    form.oninput = () => {
+      const values = a.fields.map((f, i) => document.getElementById('nf' + i).value);
+      const code = store ? document.getElementById('ncode').value : '';
+      saveLocal(dk, values.some(v => v.trim()) || code.trim() ? { key: a.key, values, code } : null);
+    };
+    const first = form.querySelector('textarea,input'); if(first && !(saved && saved.key === a.key)) first.focus();
     document.getElementById('nsend').onclick = async () => {
       const err = document.getElementById('nerr2'); err.textContent = '';
       const values = {};
@@ -727,15 +1278,24 @@ function bindNextStep(c, d){
       if(a.danger && !confirm(`確定要${a.label}嗎？`)) return;
       busy('送出中…');
       try {
-        await call('doAction', c.id, a.key, values, code, '', store ? '' : S.lead.token);
+        await call('doAction', c.id, a.key, values, code, '', !store);
+        saveLocal(dk, null);
         busy(); toast(`已送出：${a.label}`); openCase(c.id);
       } catch(e){ busy(); err.textContent = e.message; }
     };
   });
+  // 有未送出的內容，而且那個動作現在還能按，就自動打開
+  const saved = loadLocal(actDraftKey(c.id));
+  if(saved){
+    const btn = $app.querySelector(`[data-choice="${saved.key}"]`);
+    if(btn) btn.click(); else if(!actionsFor(c).some(x => x.key === saved.key)) saveLocal(actDraftKey(c.id), null);   // 案件已經往下一步走，舊內容用不到了
+  }
 }
 
 /* ---------- 啟動 ---------- */
+// 離線時至少能打開 App 外殼（sw.js：先抓網路上的最新版）
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+// 從 Discord 連結（…/?case=案號）進來就直接開那張案件
 if(DEEP_CASE) openCase(DEEP_CASE); else openHome();
 </script>
 </body>
